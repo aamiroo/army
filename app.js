@@ -1,534 +1,770 @@
-/* app.js — Cinematic scroll-driven rank experience */
-(function(){
+/* ============================================================================
+   app.js — «تالارِ نشان‌ها» / HALL OF INSIGNIA
+   one rank is presented at a time — a character card: big media plate,
+   bordered copy panel with detail rows, and a thumbnail strip to pick from.
+   no framework, no build, github-pages friendly.
+
+     1. strings      4. the free rail        7. cursor + reveals
+     2. helpers      5. the rank card        8. language + routing
+     3. builders     6. atlas + index        9. boot
+   ========================================================================== */
+(function () {
 "use strict";
-var PR=window.matchMedia("(prefers-reduced-motion:reduce)").matches;
-function $(s,c){return(c||document).querySelector(s)}
-function $$(s,c){return Array.prototype.slice.call((c||document).querySelectorAll(s))}
-function el(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!==undefined)e.innerHTML=h;return e}
-function gcr(cat){return ranks.filter(function(r){return r.category===cat}).sort(function(a,b){return a.order-b.order})}
-function absTop(el){var t=0;while(el){t+=el.offsetTop;el=el.offsetParent}return t}
-var FA_DIGITS={0:"\u06f0",1:"\u06f1",2:"\u06f2",3:"\u06f3",4:"\u06f4",5:"\u06f5",6:"\u06f6",7:"\u06f7",8:"\u06f8",9:"\u06f9"};
-function faNu(n){return String(n).replace(/[0-9]/g,function(d){return FA_DIGITS[d]})}
 
-/* === i18n === */
-function readStoredLanguage(){
-  try { return localStorage.getItem("lang") || "fa"; }
-  catch (e) { return "fa"; }
-}
-function storeLanguage(lang){
-  try { localStorage.setItem("lang", lang); }
-  catch (e) { /* Storage may be unavailable in private or restricted contexts. */ }
-}
-var LANG=readStoredLanguage();
-var I18N={
-  heroLabel:{fa:"ارتش جمهوری اسلامی ایران",en:"Islamic Republic of Iran Army"},
-  heroTitle:{fa:"درجات <span>ارتش جمهوری اسلامی ایران</span>",en:"<span>Ranks of the</span> Islamic Republic of Iran Army"},
-  heroSub:{fa:"شناخت درجات، سلسله‌مراتب و ساختار فرماندهی ارتش — از سرباز تا ارتشبد",en:"Understanding ranks, hierarchy and command structure of the Army — from Private to Army General"},
-  scrollText:{fa:"کاوش",en:"EXPLORE"},
-  overviewLabel:{fa:"نمای کلی",en:"OVERVIEW"},
-  overviewTitle:{fa:"سلسله‌مراتب درجات نظامی",en:"Military Rank Hierarchy"},
-  overviewDesc:{fa:"ارتش جمهوری اسلامی ایران دارای ۲۲ درجه نظامی در پنج گروه اصلی است: سربازان، درجه‌داران، افسران جزء، افسران ارشد و امیران. هر درجه نشان‌دهنده سطح تخصص، مسئولیت و اقتدار فرماندهی فرد در سلسله‌مراتب نظامی است.",en:"The Islamic Republic of Iran Army has 22 military ranks in five main groups: Enlisted, NCOs, Junior Officers, Senior Officers, and General Officers. Each rank represents a level of expertise, responsibility and command authority."},
-  mediaLabel:{fa:"رسانه",en:"MEDIA"},
-  mediaTitle:{fa:"آشنایی با درجات ارتش",en:"About Army Ranks"},
-  mediaDesc:{fa:"ویدئوی آشنایی با ساختار درجات و سلسله‌مراتب فرماندهی ارتش جمهوری اسلامی ایران",en:"Video introduction to the rank structure and command hierarchy of the Islamic Republic of Iran Army"},
-  mediaPlayLabel:{fa:"آشنایی با درجات ارتش",en:"About Army Ranks"},
-  hierarchyLabel:{fa:"سلسله‌مراتب",en:"HIERARCHY"},
-  hierarchyTitle:{fa:"سلسله‌مراتب درجات",en:"Rank Hierarchy"},
-  hierarchyDesc:{fa:"سفر از پایین‌ترین درجه تا عالی‌ترین سطح فرماندهی نظامی",en:"Journey from the lowest rank to the highest level of military command"},
-  structureLabel:{fa:"ساختار",en:"STRUCTURE"},
-  structureTitle:{fa:"ساختار سلسله‌مراتبی",en:"Hierarchical Structure"},
-  structureDesc:{fa:"نگاهی به سطوح مختلف فرماندهی و سازمان‌دهی نیروهای مسلح",en:"An overview of different levels of command and organization of the armed forces"},
-  footerText:{fa:"درجات ارتش جمهوری اسلامی ایران — اطلاعات بر اساس منابع عمومی",en:"Ranks of the Islamic Republic of Iran Army — Information based on public sources"},
-  navMokaddame:{fa:"مقدمه",en:"Overview"},
-  navSarbazan:{fa:"سربازان",en:"Enlisted"},
-  navDarjedaran:{fa:"درجه‌داران",en:"NCOs"},
-  navAfseranJazeh:{fa:"افسران جزء",en:"Junior Officers"},
-  navAfseranArshad:{fa:"افسران ارشد",en:"Senior Officers"},
-  navAmiran:{fa:"امیران",en:"Generals"},
-  navTazian:{fa:"سلسله‌مراتب",en:"Hierarchy"},
-  navSakhtar:{fa:"ساختار",en:"Structure"},
-  rankOrder:{fa:"رتبه",en:"Rank"},
-  rankOf:{fa:"از",en:"of"},
-  rankIn:{fa:"در سلسله‌مراتب ارتش",en:"in Army hierarchy"},
-  detailClose:{fa:"بستن",en:"Close"},
-  detailPrev:{fa:"← درجه بعدی",en:"Previous Rank →"},
-  detailNext:{fa:"درجه قبلی →",en:"← Next Rank"},
-  detailPrevAria:{fa:"درجه بعدی",en:"Previous Rank"},
-  detailNextAria:{fa:"درجه قبلی",en:"Next Rank"},
-  noDesc:{fa:"",en:""},
-  cardCatLabel:{fa:function(cat){return CAT_META[cat].name},en:function(cat){return CAT_META[cat].nameEn}},
-  orgSoldiers:{fa:"تعداد نیرو",en:"Force Size"},
-  orgUnit:{fa:"واحد",en:"Unit"}
+var D = document, W = window, root = D.documentElement;
+var RM = W.matchMedia ? W.matchMedia("(prefers-reduced-motion: reduce)").matches : false;
+
+/* ===== 1. strings ========================================================== */
+var S = {
+  fa: {
+    title: "تالار نشان‌ها — درجات ارتش جمهوری اسلامی ایران",
+    brand: "ارتش جمهوری اسلامی ایران", brandSub: "دفترچهٔ درجات",
+    navV: "ویترین", navA: "مقیاس فرماندهی", navI: "گروه‌ها", navF: "پایان",
+    kicker: "بیست‌ویک نشان · پنج گروه · نه یکان",
+    t1: "تالارِ", t2: "نشان‌ها",
+    heroLead: "بیست‌ویک نشانِ دوش، از سرباز تا ارتشبد، در سه ویترین به ترتیبِ سابقه چیده شده‌اند. هر نشان را بردارید تا پرونده‌اش باز شود.",
+    f1: "درجات", f2: "گروه‌ها", f3: "یکان‌ها",
+    cta1: "دیدنِ نشان‌ها", cta2: "مقیاسِ فرماندهی",
+    scroll: "آرام پایین بیایید",
+    hint: "روی هر نشانک کلیک کنید · بکشید · کلیدهای ← →",
+    vitrineAria: "ویترینِ نشان‌ها",
+    atlasKick: "مقیاسِ فرماندهی",
+    atlasT: "نه یکان، از تیم آتش تا لشکر",
+    atlasLead: "عرضِ هر نوار، دامنهٔ نفراتِ آن یکان را روی یک محورِ لگاریتمی نشان می‌دهد؛ نشان‌های کوچک، درجه‌هایی‌اند که این یکان را فرماندهی می‌کنند.",
+    idxKick: "فهرستِ گروه‌ها", idxT: "پنج گروه، به ترتیبِ سابقه",
+    foot: "ساخته‌شده از دادهٔ موجودِ مخزن؛ هیچ درجه یا اطلاعات تاریخی افزوده نشده است.",
+    up: "بازگشت به بالا",
+    n: "شماره", order: "ترتیب", group: "گروه", next: "درجهٔ بعد", prev: "درجهٔ پیشین",
+    dUnit: "یکان فرماندهی", dNo: "شماره", noUnit: "یکانی ثبت نشده",
+    unit: "یکان", reach: "بردِ فرماندهی", reachSub: "نفر", none: "برای این درجه یکانی با مقیاسِ نفرات ثبت نشده است.",
+    of: "از میانِ ۲۱", gallery: "گروه", grade: "درجه",
+    openRank: "نمایشِ پروندهٔ", jumpUnit: "رفتن به این یکان",
+    langBtn: "EN", mark: "نشان",
+    ch1k: "فصلِ یک — پادگان", ch1t: "نشان‌ها، پیش از هر چیز، مسئولیت‌اند",
+    ch1p: "درجه‌های سربازی و درجه‌داری نزدیک‌ترین فاصله را با میدان دارند؛ همان ستونِ بی‌وقفه که هر یکانِ کوچک روی آن می‌ایستد.",
+    ch2k: "فصلِ دو — دوشِ افسری", ch2t: "خطِّ نازکِ میانِ فرمان و فرماندهی",
+    ch2p: "نشانِ افسر روی دوش می‌نشیند و بارِ تصمیم را با خود می‌برد: از نخستین دسته تا بزرگ‌ترین یکانِ صحرایی.",
+    ch3k: "فصلِ سه — بر فرازِ دشت", ch3t: "فرماندهی، از بالا خوانده می‌شود",
+    ch3p: "افسران ارشد جایی میانِ نقشه و میدان تصمیم می‌گیرند؛ همان‌جا که عرضِ یکان به هزاران نفر می‌رسد.",
+    ch4k: "فصلِ چهار — افقِ دریا", ch4t: "سلسله‌مراتب تا جایی می‌رود که افق هست",
+    ch4p: "امیران بر فرازِ همین نوار می‌ایستند؛ سه نشانِ آخر که راهبریِ نیرو و سیاستِ نظامی را بر عهده دارند.",
+    finKick: "پایان‌بندی — دفترچه بسته می‌شود", finT: "بیست‌ویک نشان، یک سلسله‌مراتب",
+    finP: "ارتش جمهوری اسلامی ایران در بیست‌ویک درجه، پنج گروه و نه سطح فرماندهی — از تیم آتش تا لشکر. این پرونده از دادهٔ عمومیِ مخزن ساخته شده و چیزی به آن افزوده نشده است.",
+    ff1: "سالِ دفترچه", ff2: "نشان‌ها", ff3: "گروه‌ها", ff4: "سطوحِ فرماندهی",
+    g1: "سربازان", g2: "افسران", g3: "فرماندهی", g4: "امیران",
+    qSrc: "دفترچهٔ درجات — ۲۰۲۶",
+    v1k: "دستهٔ یک — سربازان و درجه‌داران", v1t: "ستونِ بی‌وقفهٔ میدان",
+    v2k: "دستهٔ دو — افسرانِ جزء", v2t: "نخستین پله‌های فرماندهی",
+    v3k: "دستهٔ سه — افسرانِ ارشد و امیران", v3t: "جایی که نقشه فرمان می‌دهد"
+  },
+  en: {
+    title: "Hall of Insignia — ranks of the Islamic Republic of Iran Army",
+    brand: "Islamic Republic of Iran Army", brandSub: "rank ledger",
+    navV: "Vitrine", navA: "Command scale", navI: "Groups", navF: "Finale",
+    kicker: "twenty-one insignia · five groups · nine echelons",
+    t1: "Hall of", t2: "Insignia",
+    heroLead: "Twenty-one shoulder boards, from private to general, laid out in three vitrines by precedence. Lift any board and its dossier opens.",
+    f1: "ranks", f2: "groups", f3: "echelons",
+    cta1: "see the insignia", cta2: "command scale",
+    scroll: "drift downward",
+    hint: "click a thumbnail · drag · ← →",
+    vitrineAria: "Vitrine of insignia",
+    atlasKick: "command scale",
+    atlasT: "Nine echelons, from fire team to division",
+    atlasLead: "Each bar spans the personnel range of that echelon on a logarithmic axis; the small boards are the grades that command it.",
+    idxKick: "group index", idxT: "Five groups, in order of precedence",
+    foot: "Built from the data already in the repository; no rank or historical claim has been added.",
+    up: "back to top",
+    n: "no.", order: "precedence", group: "group", next: "next grade", prev: "previous grade",
+    dUnit: "commands", dNo: "serial", noUnit: "no echelon recorded",
+    unit: "unit", reach: "command reach", reachSub: "personnel", none: "No echelon with a personnel scale is recorded for this grade.",
+    of: "of 21", gallery: "group", grade: "grade",
+    openRank: "open dossier of", jumpUnit: "go to this echelon",
+    langBtn: "فارسی", mark: "insignia",
+    ch1k: "chapter one — the garrison", ch1t: "Insignia is, before anything, responsibility",
+    ch1p: "The enlisted and NCO grades stand closest to the field — the unbroken column every small unit rests on.",
+    ch2k: "chapter two — the shoulder board", ch2t: "The thin line between order and command",
+    ch2p: "An officer's rank sits on the shoulder and carries the weight of decision: from the first platoon to the largest field unit.",
+    ch3k: "chapter three — above the plain", ch3t: "Command is read from above",
+    ch3p: "Senior officers decide somewhere between the map and the field — exactly where a unit's span reaches into the thousands.",
+    ch4k: "chapter four — the sea horizon", ch4t: "Hierarchy runs as far as the horizon",
+    ch4p: "Above this same rail stand the generals: the last three boards that carry force leadership and military policy.",
+    finKick: "finale — the ledger closes", finT: "Twenty-one insignia, one hierarchy",
+    finP: "The Islamic Republic of Iran Army in twenty-one grades, five groups and nine command echelons — from fire team to division. Built from public data already in the repository; nothing has been added.",
+    ff1: "ledger year", ff2: "insignia", ff3: "groups", ff4: "command echelons",
+    g1: "ENLISTED", g2: "OFFICERS", g3: "COMMAND", g4: "GENERALS",
+    qSrc: "rank ledger — 2026",
+    v1k: "band one — enlisted & NCOs", v1t: "The unbroken column of the field",
+    v2k: "band two — junior officers", v2t: "The first steps of command",
+    v3k: "band three — senior officers & generals", v3t: "Where the map gives orders"
+  }
 };
-function t(k){return I18N[k]?(typeof I18N[k][LANG]==="function"?I18N[k][LANG]():I18N[k][LANG]):k}
-
-/* Nav items — bilingual */
-function navItems(){
-  return[
-    {id:"intro-section",fa:"مقدمه",en:"Overview"},
-    {id:"enlisted-section",fa:"سربازان",en:"Enlisted"},
-    {id:"nco-section",fa:"درجه\u200cداران",en:"NCOs"},
-    {id:"junior-officer-section",fa:"افسران جزء",en:"Junior Officers"},
-    {id:"senior-officer-section",fa:"افسران ارشد",en:"Senior Officers"},
-    {id:"general-section",fa:"امیران",en:"Generals"},
-    {id:"timeline-section",fa:"سلسله\u200cمراتب",en:"Hierarchy"},
-    {id:"org-section",fa:"ساختار",en:"Structure"}
-  ];
+var lang = "fa";
+function L(k) { return (S[lang] && S[lang][k]) || S.en[k] || k; }
+function nf(v) {
+  v = String(v);
+  if (lang !== "fa") return v;
+  return v.replace(/[0-9]/g, function (d) { return "۰۱۲۳۴۵۶۷۸۹"[+d]; });
 }
+function grp(n) { var v = Number(n).toLocaleString("en-US"); return lang === "fa" ? nf(v.replace(/,/g, "\u066c")) : v; }
 
-function switchLang(lang){
-  LANG=lang;storeLanguage(lang);
-  var h=document.documentElement;
-  h.setAttribute("lang",lang==="fa"?"fa":"en");
-  h.setAttribute("dir",lang==="fa"?"rtl":"ltr");
-  h.setAttribute("data-lang",lang);
-  /* toggle button label */
-  var btn=$("#langToggle");
-  if(btn)btn.textContent=lang==="fa"?"EN":"فارسی";
-  /* update static data-i18n elements */
-  $$("[data-i18n]").forEach(function(e){
-    var v=t(e.getAttribute("data-i18n"));
-    if(v!==undefined)e.innerHTML=v;
-  });
-  /* update title & meta */
-  document.title=lang==="fa"?"درجات ارتش جمهوری اسلامی ایران":"Ranks of the Islamic Republic of Iran Army";
-  var md=$('meta[name="description"]');
-  if(md)md.setAttribute("content",lang==="fa"?"راهنمای جامع درجات و سلسله‌مراتب ارتش جمهوری اسلامی ایران":"Comprehensive guide to ranks and hierarchy of the Islamic Republic of Iran Army");
-  /* rebuild dynamic sections */
-  rebuildAll();
-}
+/* ===== 2. helpers ========================================================== */
+function $(s) { return D.querySelector(s); }
+function $$(s) { return Array.prototype.slice.call(D.querySelectorAll(s)); }
+function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+function pad(n) { return (n < 10 ? "0" : "") + n; }
+function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+function rtl() { return root.getAttribute("dir") === "rtl"; }
+function say(m) { $("#live").textContent = m; }
 
-function rebuildAll(){
-  /* Close transient UI and release observers before rebuilding dynamic sections. */
-  if(dp&&dp.classList&&dp.classList.contains("open"))closeDetail();
-  disconnectObservers();
-  /* clear containers */
-  var cc=$("#categoriesContainer");if(cc)cc.innerHTML="";
-  var tl=$("#timelineRanks");if(tl)tl.innerHTML="";
-  var oc=$("#orgChart");if(oc)oc.innerHTML="";
-  nl=[];
-  /* rebuild nav links (keep logo & lang toggle) */
-  var ni=$(".nav-inner",navEl);
-  $$(".nav-link",ni).forEach(function(a){ni.removeChild(a)});
-  buildNavLinks();
-  /* rebuild sections */
-  renderScrollSections();
-  setupCinematicScroll();
-  renderTimeline();
-  renderOrg();
-  /* rebuild detail panel */
-  buildDetail();
-  setupNavObs();
-  requestAnimationFrame(function(){setupReveal()});
-}
+/* ===== 3. model ============================================================ */
+var CATC = { "enlisted": "var(--c1)", "nco": "var(--c2)", "junior-officer": "var(--c3)",
+  "senior-officer": "var(--c4)", "general": "var(--c5)" };
+var PHOTO = {
+  "enlisted": "images/hero-bg.jpg",
+  "nco": "image/cinematic-01.jpg",
+  "junior-officer": "image/cinematic-02.jpg",
+  "senior-officer": "image/cinematic-03.jpg",
+  "general": "image/cinematic-01.jpg"
+};
+var ALL = ranks.slice().sort(function (a, b) { return a.order - b.order; });
+var BY = {}, IDX = {};
+ALL.forEach(function (r, i) { BY[r.id] = r; IDX[r.id] = i; });
+var GROUPS = CAT_ORDER.map(function (c) {
+  return { cat: c, meta: CAT_META[c], list: ALL.filter(function (r) { return r.category === c; }) };
+});
+GROUPS.forEach(function (g, i) { g.i = i; });
+function nameOf(r) { return lang === "fa" ? r.nameFa : r.nameEn; }
+function altOf(r) { return lang === "fa" ? r.nameEn : r.nameFa; }
+function descOf(r) { return lang === "fa" ? r.description : r.descriptionEn; }
+function catOf(c, f) { return f === false ? CAT_META[c].nameEn : CAT_META[c].name; }
+function catOfL(c) { return lang === "fa" ? CAT_META[c].name : CAT_META[c].nameEn; }
+function unitsOf(id) { return hierarchyData.filter(function (h) { return h.cmd.indexOf(id) >= 0; }); }
+function nameH(h) { return lang === "fa" ? h.name : h.nameEn; }
+function rangeH(h) { return lang === "fa" ? h.rangeFa : h.rangeEn; }
+var LO = 0, HI = Math.log(30000) / Math.LN10;
+function ep(v) { return clamp((Math.log(Math.max(v, 1)) / Math.LN10 - LO) / (HI - LO), 0, 1) * 100; }
 
-var ro;
-var activeObservers=[];
-function disconnectObservers(){
-  activeObservers.forEach(function(observer){ try { observer.disconnect(); } catch(e) {} });
-  activeObservers=[];
-  if(ro){ro.disconnect();ro=null;}
-}
-function setupReveal(){
-  var items=$$(".reveal");
-  /* Content-first rendering: no copy should depend on a scroll observer to become visible. */
-  document.body.classList.remove("reveal-enabled");
-  items.forEach(function(e){e.classList.add("revealed")});
-  if(PR||!("IntersectionObserver" in window)){
-    document.body.classList.remove("reveal-enabled");
-    items.forEach(function(e){e.classList.add("revealed")});
-    return;
-  }
-  if(ro)ro.disconnect();
-  /* A zero threshold is important for tall rank layouts that are taller than the viewport. */
-  ro=new IntersectionObserver(function(entries){
-    entries.forEach(function(entry){
-      if(entry.isIntersecting || entry.boundingClientRect.top < window.innerHeight){
-        entry.target.classList.add("revealed");
-        ro.unobserve(entry.target);
-      }
-    });
-  },{threshold:0,rootMargin:"0px 0px 80px 0px"});
-  document.body.classList.add("reveal-enabled");
-  items.forEach(function(e){
-    var rect=e.getBoundingClientRect();
-    if(rect.top < window.innerHeight && rect.bottom > 0){e.classList.add("revealed")}
-    else{ro.observe(e)}
+/* ===== 4. builders ========================================================= */
+var els = {
+  marq: $("#marq"), echs: $("#echs"), axis: $("#axisTicks"), idx: $("#idx"),
+  prev: $("#idxPrev"), prevImg: $("#idxPrevImg"), top: $("#top")
+};
+els.hero = $("#hero");
+els.sealWrap = $("#heroSealWrap");
+els.halo = $("#heroHalo");
+els.heroMedia = $(".hero-media");
+
+function splitWords() {
+  $$("[data-w]").forEach(function (n) {
+    var txt = n.textContent.replace(/\s+/g, " ").trim();
+    n.setAttribute("data-w-text", txt);
+    n.innerHTML = txt.split(" ").map(function (w, i) {
+      return '<span class="w"><i style="--wi:' + i + '">' + esc(w) + "</i></span> ";
+    }).join("");
   });
 }
 
-/* Hero canvas particles */
-function heroParticles(){
-  var canvas=$("#heroCanvas");if(!canvas||PR)return;
-  var ctx=canvas.getContext("2d"),particles=[],N=35;
-  function resize(){canvas.width=canvas.offsetWidth;canvas.height=canvas.offsetHeight}
-  resize();window.addEventListener("resize",resize);
-  for(var i=0;i<N;i++){
-    particles.push({
-      x:Math.random()*canvas.width,y:Math.random()*canvas.height,
-      r:Math.random()*1.5+0.5,
-      dx:(Math.random()-0.5)*0.25,dy:(Math.random()-0.5)*0.15-0.1,
-      o:Math.random()*0.25+0.05,
-      phase:Math.random()*Math.PI*2
-    });
-  }
-  var frameId=null;
-  function draw(){
-    if(document.hidden){frameId=null;return;}
-    ctx.clearRect(0,0,canvas.width,canvas.height);
-    var t=Date.now()*0.001;
-    for(var i=0;i<particles.length;i++){
-      var p=particles[i];
-      p.x+=p.dx+Math.sin(t*0.3+p.phase)*0.08;
-      p.y+=p.dy+Math.cos(t*0.2+p.phase)*0.05;
-      if(p.x<0)p.x=canvas.width;if(p.x>canvas.width)p.x=0;
-      if(p.y<0)p.y=canvas.height;if(p.y>canvas.height)p.y=0;
-      var flicker=p.o+Math.sin(t*0.8+p.phase)*0.05;
-      ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
-      ctx.fillStyle="rgba(201,168,76,"+Math.max(0,flicker)+")";
-      ctx.fill();
+function buildMarq() {
+  var one = ALL.map(function (r) {
+    return '<span>' + esc(r.nameEn) + '</span><b>◆</b>';
+  }).join("");
+  els.marq.innerHTML = one + one;
+}
+
+function buildAxis() {
+  els.axis.innerHTML = [1, 10, 100, 1000, 10000].map(function (v) {
+    return '<b style="inset-inline-start:' + ep(v).toFixed(2) + '%">' + grp(v) + '</b>';
+  }).join("");
+}
+
+function buildEchs() {
+  els.echs.innerHTML = hierarchyData.map(function (h, i) {
+    var lo = ep(h.lo), hi = ep(h.hi);
+    var cat = h.cmd.length && BY[h.cmd[0]] ? h.cmd[0] : null;
+    var gc = cat ? BY[cat].category : "enlisted";
+    var cmd = h.cmd.map(function (id) {
+      var r = BY[id]; if (!r) return "";
+      return '<button type="button" data-rank="' + esc(id) + '" data-cur title="' + esc(nameOf(r)) +
+        '" aria-label="' + esc(nameOf(r)) + '"><img src="' + esc(r.insignia) + '" alt="" loading="lazy"></button>';
+    }).join("");
+    return '<li class="ech" data-ech="' + esc(h.id) + '" style="--cat:' + CATC[gc] + '">' +
+      '<span class="ech-i mono">' + nf(pad(i + 1)) + '</span>' +
+      '<div class="ech-h"><b>' + esc(nameH(h)) + '</b><i class="mono">' + esc(h.nameEn) + '</i></div>' +
+      '<div class="ech-plot"><i class="ech-fill" style="--s:' + lo.toFixed(2) + '%;--w:' +
+        Math.max(hi - lo, 1.2).toFixed(2) + '%;--d:' + (i * 90) + 'ms"></i></div>' +
+      '<span class="ech-r">' + esc(rangeH(h)) + '</span>' +
+      '<div class="ech-cmd">' + cmd + '</div></li>';
+  }).join("");
+}
+
+function buildIdx() {
+  els.idx.innerHTML = GROUPS.map(function (g, i) {
+    var boards = g.list.slice(0, 4).map(function (r) {
+      return '<img src="' + esc(r.insignia) + '" alt="" loading="lazy">';
+    }).join("");
+    return '<li><a class="idx-row" href="#vitrine1" data-cat="' + esc(g.cat) + '" data-cur' +
+      ' style="--cat:' + CATC[g.cat] + '">' +
+      '<span class="idx-n mono">' + nf(pad(i + 1)) + '</span>' +
+      '<div class="idx-t"><b>' + esc(lang === "fa" ? g.meta.name : g.meta.nameEn) + '</b>' +
+      '<span>' + esc(lang === "fa" ? g.meta.description : g.meta.descriptionEn) + '</span></div>' +
+      '<div class="idx-c"><span class="idx-boards">' + boards + '</span>' +
+      '<i></i><span class="mono">' + nf(g.list.length) + ' ' + esc(L("mark")) + '</span></div>' +
+      '</a></li>';
+  }).join("");
+}
+
+/* ===== 5. the free rails ===================================================
+   three vitrines, one per band of ranks, each a real horizontal thumbnail
+   scroller: drag, swipe, shift+wheel, arrows or a click. the page never
+   waits for one — vertical scroll is always free. */
+var suppressClick = false, wantSay = false, swapTimer = 0;
+
+function reveal(sec) {
+  var rc = sec.getBoundingClientRect();
+  if (rc.top > W.innerHeight * .55 || rc.bottom < W.innerHeight * .45)
+    sec.scrollIntoView({ behavior: RM ? "auto" : "smooth", block: "start" });
+}
+
+function Vitrine(sec) {
+  var self = this;
+  this.sec = sec;
+  var m = /^(\d+)-(\d+)$/.exec(sec.getAttribute("data-ranks") || "1-21");
+  this.list = ALL.filter(function (r) { return r.order >= +m[1] && r.order <= +m[2]; });
+  this.cur = -1;
+  var head = sec.getAttribute("data-head");
+  sec.innerHTML =
+    '<div class="pin">' +
+      '<header class="rs-head">' +
+        '<p class="kicker mono" data-rv><i aria-hidden="true"></i><span data-i18n="' + head + 'k"></span></p>' +
+        '<h2 class="rs-h" data-rv data-i18n="' + head + 't"></h2>' +
+      '</header>' +
+      '<div class="rs">' +
+        '<div class="rs-content">' +
+          '<figure class="rs-media">' +
+            '<span class="rs-bg" aria-hidden="true"></span>' +
+            '<img class="rs-img" alt="" decoding="async">' +
+            '<span class="rs-sweep" aria-hidden="true"></span>' +
+            '<span class="brk brk-a" aria-hidden="true"></span><span class="brk brk-b" aria-hidden="true"></span>' +
+            '<span class="brk brk-c" aria-hidden="true"></span><span class="brk brk-d" aria-hidden="true"></span>' +
+            '<figcaption class="rs-meta"><b class="mono rs-no"></b><span class="rs-cat"><i aria-hidden="true"></i></span></figcaption>' +
+          '</figure>' +
+          '<div class="rs-copy">' +
+            '<div class="rs-top">' +
+              '<p class="kicker mono rs-galk"><i aria-hidden="true"></i><span class="rs-gal"></span></p>' +
+              '<h2 class="rs-name"></h2>' +
+              '<p class="rs-alt mono"></p>' +
+              '<p class="rs-desc"></p>' +
+            '</div>' +
+            '<span class="a-brk tl" aria-hidden="true"></span><span class="a-brk tr" aria-hidden="true"></span>' +
+            '<span class="a-brk bl" aria-hidden="true"></span><span class="a-brk br" aria-hidden="true"></span>' +
+            '<div class="rs-details"></div>' +
+            '<div class="rs-reach"></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="rs-slider">' +
+          '<button type="button" class="rs-nav rs-prev" data-cur><i aria-hidden="true"></i></button>' +
+          '<div class="rs-strip"><div class="rs-track"></div></div>' +
+          '<button type="button" class="rs-nav rs-next" data-cur><i aria-hidden="true"></i></button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="prog" aria-hidden="true"><i></i></div>' +
+      '<p class="hint mono" data-i18n="hint"></p>' +
+    '</div>';
+  var q = function (s) { return sec.querySelector(s); };
+  this.rs = q(".rs"); this.bg = q(".rs-bg"); this.img = q(".rs-img");
+  this.no = q(".rs-no"); this.cat = q(".rs-cat"); this.gal = q(".rs-gal");
+  this.name = q(".rs-name"); this.alt = q(".rs-alt"); this.desc = q(".rs-desc");
+  this.det = q(".rs-details"); this.rea = q(".rs-reach");
+  this.strip = q(".rs-strip"); this.track = q(".rs-track"); this.progI = q(".prog i");
+  this.sl = 0; this.lastSl = NaN;
+  this.strip.addEventListener("scroll", function () { self.sl = self.strip.scrollLeft; }, { passive: true });
+  this.build();
+  q(".rs-prev").addEventListener("click", function () { self.step(-1); });
+  q(".rs-next").addEventListener("click", function () { self.step(1); });
+  var drag = null;
+  this.strip.addEventListener("pointerdown", function (e) {
+    if (e.pointerType === "touch" || e.button !== 0) return;
+    drag = { x: e.clientX, sl: self.strip.scrollLeft, moved: 0, id: e.pointerId };
+    self.strip.classList.add("grab");
+  });
+  W.addEventListener("pointermove", function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    var dx = e.clientX - drag.x;
+    drag.moved = Math.max(drag.moved, Math.abs(dx));
+    if (drag.moved > 4) { self.strip.scrollLeft = drag.sl - dx; e.preventDefault(); }
+  }, { passive: false });
+  W.addEventListener("pointerup", function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    self.strip.classList.remove("grab");
+    if (drag.moved > 8) {
+      suppressClick = true;
+      W.setTimeout(function () { suppressClick = false; }, 80);
     }
-    frameId=requestAnimationFrame(draw);
-  }
-  document.addEventListener("visibilitychange",function(){if(document.hidden){if(frameId!==null)cancelAnimationFrame(frameId);frameId=null;}else if(frameId===null)draw();});
-  draw();
-}
-
-/* Sticky nav */
-var navEl,nl=[];
-function buildNav(){
-  navEl=$("#stickyNav");
-  buildNavLinks();
-}
-function buildNavLinks(){
-  var items=navItems();
-  var ni=$(".nav-inner",navEl);
-  items.forEach(function(it){
-    var a=el("a","nav-link",it[LANG]);
-    a.href="#"+it.id;a.setAttribute("data-section",it.id);
-    a.addEventListener("click",function(e){
-      e.preventDefault();var tg=document.getElementById(it.id);
-      if(tg){
-        var top=window.scrollY+tg.getBoundingClientRect().top-(navEl ? navEl.offsetHeight : 0)-12;
-        window.scrollTo({top:Math.max(0,top),behavior:PR?"auto":"smooth"});
-      }
-    });
-    ni.appendChild(a);nl.push(a);
+    drag = null;
   });
 }
-function setupNavObs(){
-  /* Scroll-spy based on the section crossing a stable line below the sticky nav.
-     Unlike intersection-ratio ranking, this remains reliable for very tall sections. */
-  var sections=navItems().map(function(it){return document.getElementById(it.id)}).filter(Boolean);
-  if(!sections.length)return;
-  var ticking=false;
-  function updateActive(){
-    ticking=false;
-    var line=(navEl ? navEl.getBoundingClientRect().height : 0)+24;
-    var current=sections[0];
-    sections.forEach(function(sec){
-      if(sec.getBoundingClientRect().top<=line)current=sec;
-    });
-    nl.forEach(function(link){
-      var active=link.getAttribute("data-section")===current.id;
-      link.classList.toggle("active",active);
-      if(active)link.setAttribute("aria-current","location");
-      else link.removeAttribute("aria-current");
-    });
-  }
-  function onScroll(){
-    if(!ticking){ticking=true;window.requestAnimationFrame(updateActive)}
-    /* Safety net: never leave text hidden if a browser skips an observer callback after a jump. */
-    $$("body.reveal-enabled .reveal:not(.revealed)").forEach(function(node){
-      if(node.getBoundingClientRect().top<window.innerHeight+80)node.classList.add("revealed");
-    });
-  }
-  window.addEventListener("scroll",onScroll,{passive:true});
-  window.addEventListener("resize",onScroll,{passive:true});
-  activeObservers.push({disconnect:function(){window.removeEventListener("scroll",onScroll);window.removeEventListener("resize",onScroll)}});
-  updateActive();
-}
-function handleNavVis(){
-  var hero=$("#hero"),th=hero.offsetHeight-100;
-  function ck(){navEl.classList.toggle("visible",window.scrollY>th)}
-  window.addEventListener("scroll",ck,{passive:true});ck();
-}
-
-/* Progress bar */
-function setupProgress(){
-  var bar=$("#progressBar");
-  function u(){
-    var st=window.scrollY,dh=document.documentElement.scrollHeight-window.innerHeight;
-    bar.style.width=(dh>0?(st/dh)*100:0)+"%";
-  }
-  window.addEventListener("scroll",u,{passive:true});u();
-}
-
-/* Hero parallax — logo moves right, text reveals */
-function setupParallax(){
-  if(PR)return;
-  var logo=$(".hero-logo"),hero=$("#hero"),text=$(".hero-text");
-  if(!logo||!hero||!text)return;
-  /* Keep the hero copy readable at page load; only the emblem moves with scroll. */
-  text.style.maxWidth="600px";
-  text.style.opacity="1";
-  text.style.overflow="visible";
-  text.style.whiteSpace="normal";
-  var ticking=false;
-  function update(){
-    ticking=false;
-    var p=Math.max(0,Math.min(1,window.scrollY/Math.max(1,hero.offsetHeight)));
-    logo.style.transform="scale("+(1-p*0.25)+")";
-  }
-  window.addEventListener("scroll",function(){
-    if(!ticking){ticking=true;window.requestAnimationFrame(update)}
-  },{passive:true});
-  update();
-}
-
-/* Scroll indicator */
-function setupScrollInd(){
-  var ind=$("#scrollIndicator");if(!ind)return;
-  ind.addEventListener("click",function(){
-    var i=$("#intro-section");
-    if(i)window.scrollTo({top:absTop(i)-80,behavior:PR?"auto":"smooth"});
-  });
-  var hero=$("#hero");
-  function ck(){ind.classList.toggle("hidden",window.scrollY>hero.offsetHeight*0.4)}
-  window.addEventListener("scroll",ck,{passive:true});ck();
-}
-
-/* ===== Cinematic images + Rank sections ===== */
-var CINEMATIC_IMGS=["image/image (2).jpg","image/Untitled.jpeg","image/upscale-2.png"];
-function renderScrollSections(){
-  var ctr=$("#categoriesContainer");
-  var imgIdx=0;
-  CAT_ORDER.forEach(function(cat,i){
-    var m=CAT_META[cat],cr=gcr(cat);
-    var isFa=LANG==="fa";
-    var isCinematic=(i===0||i===2||i===4);
-    /* Cinematic image section — pure bg image, sticky, content scrolls over/under */
-    if(isCinematic){
-      var cs=el("section","cinematic-section");
-      var imgWrap=el("div","cinematic-image");
-      var img=el("img","");
-      img.src=CINEMATIC_IMGS[imgIdx];img.alt="";img.setAttribute("loading","eager");
-      imgWrap.appendChild(img);cs.appendChild(imgWrap);
-      var cap=el("div","cinematic-caption");
-      cap.innerHTML='<span class="cinematic-no">'+(isFa?faNu(i+1):String(i+1))+'</span><div class="cinematic-meta"><em>'+(isFa?m.name:m.nameEn)+'</em><span class="cinematic-en">'+m.nameEn+'</span></div>';
-      cs.appendChild(cap);
-      ctr.appendChild(cs);
-      imgIdx++;
-    }
-    /* Rank section: white patterned bg (except first section which has no pattern) */
-    var rSec=el("section","rank-section"+(i===0?"":" rank-section-pattern"));
-    rSec.id=cat+"-section";rSec.setAttribute("data-section-id",cat+"-section");
-    var layout=el("div","rank-layout reveal");
-    var ranksCol=el("div","ranks-col");
-    cr.forEach(function(r){
-      var chip=el("div","rank-chip");
-      chip.setAttribute("data-rank-id",r.id);chip.setAttribute("tabindex","0");chip.setAttribute("role","button");
-      chip.setAttribute("aria-label",r.nameFa+" - "+r.nameEn);
-      chip.innerHTML='<div class="chip-insignia"><img src="'+r.insignia+'" alt="'+r.nameFa+'" loading="lazy"></div><p class="chip-name">'+(isFa?r.nameFa:r.nameEn)+'</p><span class="chip-name-en">'+r.nameEn+'</span>';
-      chip.addEventListener("click",function(){openDetail(r)});
-      chip.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();openDetail(r)}});
-      ranksCol.appendChild(chip);
-    });
-    var descCol=el("div","desc-col");
-    descCol.innerHTML='<span class="cat-label" style="color:'+m.color+'">'+m.nameEn+'</span><h2 class="cat-title">'+(isFa?m.name:m.nameEn)+'</h2><div class="cat-rule" style="background:'+m.color+'"></div><p class="cat-desc">'+(isFa?m.description:m.descriptionEn)+'</p>';
-    layout.appendChild(ranksCol);layout.appendChild(descCol);
-    rSec.appendChild(layout);ctr.appendChild(rSec);
-  });
-}
-
-/* ===== Cinematic scroll-driven animations ===== */
-var _cineScrollBound=false;
-function setupCinematicScroll(){
-  if(PR){
-    $$(".cinematic-panel").forEach(function(p){p.classList.add("visible")});
-    return;
-  }
-  /* IntersectionObserver — fade panels in as they enter viewport */
-  var observer=new IntersectionObserver(function(entries){
-    entries.forEach(function(entry){
-      if(entry.isIntersecting)entry.target.classList.add("visible");
-    });
-  },{threshold:0.12,rootMargin:"-5% 0px -5% 0px"});
-  $$(".cinematic-panel").forEach(function(p){observer.observe(p)});
-  activeObservers.push(observer);
-  /* Ken Burns slow zoom + scroll progress bar (only bind once) */
-  if(!_cineScrollBound){
-    _cineScrollBound=true;
-    var ticking=false;
-    window.addEventListener("scroll",function(){
-      if(!ticking){
-        requestAnimationFrame(function(){
-          $$(".cinematic-section").forEach(function(sec){
-            var img=sec.querySelector(".cinematic-image img");
-            if(!img)return;
-            var rect=sec.getBoundingClientRect();
-            var imageHeight=img.parentElement.getBoundingClientRect().height;
-            var scrollable=sec.offsetHeight-imageHeight;
-            if(scrollable<=0){img.style.transform="scale(1)";return;}
-            var progress=Math.max(0,Math.min(1,-rect.top/scrollable));
-            img.style.transform="scale("+(1+progress*0.12)+")";
-            var fill=sec.querySelector(".cinematic-progress-fill");
-            if(fill)fill.style.height=(progress*100)+"%";
-          });
-          ticking=false;
-        });
-        ticking=true;
-      }
-    },{passive:true});
-  }
-}
-
-/* Timeline */
-function renderTimeline(){
-  var ctr=$("#timelineRanks");
-  var sorted=ranks.slice().sort(function(a,b){return a.order-b.order});
-  sorted.forEach(function(r){
-    var m=CAT_META[r.category];
-    var nd=el("div","tl-node reveal");
-    nd.setAttribute("data-rank-id",r.id);nd.setAttribute("tabindex","0");nd.setAttribute("role","button");
-    nd.innerHTML='<div class="tl-dot" style="background:'+m.color+'"></div><div class="tl-line"></div><div class="tl-card"><div class="tl-insignia"><img src="'+r.insignia+'" alt="'+r.nameFa+'" loading="lazy"></div><div class="tl-info"><span class="tl-cat" style="color:'+m.color+'">'+(LANG==="fa"?m.name:m.nameEn)+'</span><h4 class="tl-name">'+(LANG==="fa"?r.nameFa:r.nameEn)+'</h4><span class="tl-name-en">'+r.nameEn+'</span>'+(r.description?'<p class="tl-desc">'+(LANG==="fa"?r.description:(r.descriptionEn||r.description))+'</p>':'')+'</div><span class="tl-order">'+r.order+'</span></div>';
-    nd.addEventListener("click",function(){openDetail(r)});
-    nd.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();openDetail(r)}});
-    ctr.appendChild(nd);
-  });
-  var ao=new IntersectionObserver(function(en){en.forEach(function(e){
-    if(e.isIntersecting){$$(".tl-node.active").forEach(function(n){n.classList.remove("active")});e.target.classList.add("active")}
-  })},{threshold:0.6});
-  $$(".tl-node",ctr).forEach(function(n){ao.observe(n)});
-  activeObservers.push(ao);
-}
-
-/* Detail panel */
-var dp,dox,detailKeyHandler=null;
-function buildDetail(){
-  /* remove old if exists */
-  if(dox&&dox.parentNode)dox.parentNode.removeChild(dox);
-  if(dp&&dp.parentNode)dp.parentNode.removeChild(dp);
-  dox=el("div","detail-overlay");dox.addEventListener("click",closeDetail);
-  dp=el("div","detail-panel");dp.setAttribute("role","dialog");dp.setAttribute("aria-modal","true");dp.setAttribute("aria-label",LANG==="fa"?"جزئیات درجه":"Rank details");dp.setAttribute("tabindex","-1");
-  dp.innerHTML='<button class="detail-close" aria-label="'+t("detailClose")+'">&#10005;</button><div class="detail-content"><div class="detail-insignia-wrap"><img class="detail-insignia" src="" alt=""></div><div class="detail-body"><span class="detail-cat-badge"></span><h2 class="detail-name"></h2><span class="detail-name-en"></span><div class="detail-rule"></div><p class="detail-desc"></p><span class="detail-order"></span></div></div><div class="detail-nav"><button class="detail-prev" aria-label="'+t("detailPrevAria")+'">'+t("detailPrev")+'</button><button class="detail-next" aria-label="'+t("detailNextAria")+'">'+t("detailNext")+'</button></div>';
-  document.body.appendChild(dox);document.body.appendChild(dp);
-  $(".detail-close",dp).addEventListener("click",closeDetail);
-  $(".detail-prev",dp).addEventListener("click",function(){
-    var id=dp.getAttribute("data-current-id"),idx=ranks.findIndex(function(r){return r.id===id});
-    if(idx>0)openDetail(ranks[idx-1]);
-  });
-  $(".detail-next",dp).addEventListener("click",function(){
-    var id=dp.getAttribute("data-current-id"),idx=ranks.findIndex(function(r){return r.id===id});
-    if(idx<ranks.length-1)openDetail(ranks[idx+1]);
-  });
-  if(detailKeyHandler)document.removeEventListener("keydown",detailKeyHandler);
-  detailKeyHandler=function(e){
-    if(!dp.classList.contains("open"))return;
-    if(e.key==="Escape"){e.preventDefault();closeDetail();return;}
-    if(e.key==="Tab"){
-      var focusable=$$('button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',dp).filter(function(node){return node.offsetParent!==null;});
-      if(!focusable.length){e.preventDefault();dp.focus();return;}
-      var first=focusable[0],last=focusable[focusable.length-1];
-      if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
-      else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
-    }
-    if(LANG==="fa"){
-      if(e.key==="ArrowLeft")$(".detail-next",dp).click();
-      if(e.key==="ArrowRight")$(".detail-prev",dp).click();
-    }else{
-      if(e.key==="ArrowLeft")$(".detail-prev",dp).click();
-      if(e.key==="ArrowRight")$(".detail-next",dp).click();
-    }
+Vitrine.prototype.build = function () {
+  this.track.innerHTML = this.list.map(function (r, i) {
+    return '<button type="button" class="thumb" data-i="' + i + '" data-rank="' + esc(r.id) + '" data-cur' +
+      ' aria-label="' + esc(nameOf(r)) + '">' +
+      '<span class="th-media"><img src="' + esc(r.insignia) + '" alt="" loading="lazy" decoding="async"></span>' +
+      '<span class="th-label">' + esc(nameOf(r)) + '</span>' +
+      '<b class="th-no mono">' + nf(pad(r.order)) + '</b>' +
+      '<i class="t-brk a" aria-hidden="true"></i><i class="t-brk d" aria-hidden="true"></i></button>';
+  }).join("");
+  this.measure();
+};
+Vitrine.prototype.pick = function (i, smooth) {
+  var b = this.track.children[i];
+  if (b) b.scrollIntoView({ behavior: smooth === false || RM ? "auto" : "smooth", inline: "center", block: "nearest" });
+  this.set(i);
+};
+Vitrine.prototype.step = function (d) {
+  reveal(this.sec);
+  wantSay = true;
+  this.pick(clamp((this.cur < 0 ? 0 : this.cur) + d, 0, this.list.length - 1));
+};
+Vitrine.prototype.set = function (i) {
+  if (i === this.cur || !this.list[i]) return;
+  var self = this, first = this.cur < 0;
+  this.cur = i;
+  var r = this.list[i];
+  Array.prototype.forEach.call(this.track.children, function (b, j) { b.classList.toggle("on", j === i); });
+  var fill = function () {
+    self.rs.classList.remove("is-swap");
+    self.img.src = r.insignia; self.img.alt = nameOf(r);
+    self.bg.style.backgroundImage = "url('" + PHOTO[r.category] + "')";
+    self.no.textContent = nf(pad(r.order)) + " / " + nf(21);
+    self.cat.innerHTML = '<i aria-hidden="true"></i>' + esc(catOfL(r.category));
+    self.rs.style.setProperty("--cat", CATC[r.category]);
+    self.gal.textContent = L("gallery") + " " + nf(pad(GROUPS.findIndex(function (g) { return g.cat === r.category; }) + 1)) + " · " + catOfL(r.category);
+    self.name.textContent = nameOf(r);
+    self.alt.textContent = altOf(r);
+    self.desc.textContent = descOf(r);
+    self.det.innerHTML = details(r);
+    self.rea.innerHTML = reach(r);
+    if (!RM) { self.rs.classList.remove("rs-in"); void self.rs.offsetWidth; self.rs.classList.add("rs-in"); }
   };
-  document.addEventListener("keydown",detailKeyHandler);
-}
-var lastFocusedElement=null;
-function openDetail(r){
-  if(!dp.classList.contains("open"))lastFocusedElement=document.activeElement;
-  var m=CAT_META[r.category];
-  dp.setAttribute("data-current-id",r.id);
-  $(".detail-insignia",dp).src=r.insignia;$(".detail-insignia",dp).alt=r.nameFa;
-  $(".detail-cat-badge",dp).textContent=LANG==="fa"?m.name:m.nameEn;$(".detail-cat-badge",dp).style.background=m.color;
-  $(".detail-name",dp).textContent=LANG==="fa"?r.nameFa:r.nameEn;$(".detail-name-en",dp).textContent=r.nameEn;
-  $(".detail-desc",dp).textContent=LANG==="fa"?(r.description||""):(r.descriptionEn||r.description||"");
-  $(".detail-order",dp).textContent=t("rankOrder")+" "+r.order+" "+t("rankOf")+" "+ranks.length+" "+t("rankIn");
-  $(".detail-rule",dp).style.background=m.color;
-  var idx=ranks.indexOf(r);
-  $(".detail-prev",dp).style.visibility=idx>0?"visible":"hidden";
-  $(".detail-next",dp).style.visibility=idx<ranks.length-1?"visible":"hidden";
-  dox.classList.add("open");dp.classList.add("open");document.body.style.overflow="hidden";
-  var closeButton=$(".detail-close",dp);if(closeButton)closeButton.focus();
-}
-function closeDetail(){
-  if(!dp||!dox)return;
-  dox.classList.remove("open");dp.classList.remove("open");document.body.style.overflow="";
-  if(lastFocusedElement&&typeof lastFocusedElement.focus==="function")lastFocusedElement.focus();
-  lastFocusedElement=null;
-}
-
-/* Org section: personnel ranges supplied for this project; icons are a visual scale only. */
-function renderOrg(){
-  var ctr=$("#orgChart");if(!ctr||typeof hierarchyData==="undefined")return;
-  hierarchyData.forEach(function(it,index){
-    var nd=el("article","org-node reveal org-scroll-node");
-    nd.setAttribute("data-level",String(index));
-    nd.setAttribute("data-org-id",it.id||String(index));
-    var scaleCount=Number(it.scale)||6;
-    var icons='';
-    for(var i=0;i<scaleCount;i++){
-      icons += '<span class="soldier-icon" aria-hidden="true"><svg viewBox="0 0 24 30" focusable="false"><circle cx="12" cy="5" r="4"/><path d="M5 13Q5 10 8 10H16Q19 10 19 13L21 23H16L15 17V29H9V17L8 23H3Z"/></svg></span>';
-    }
-    var name=LANG==="fa"?it.name:it.nameEn;
-    var range=LANG==="fa"?it.rangeFa:it.rangeEn;
-    nd.innerHTML='<div class="org-card-top"><span class="org-step">'+String(index+1).padStart(2,'0')+'</span><span class="org-kicker">'+(LANG==="fa"?'سطح سازمانی':'ORGANIZATIONAL ECHELON')+'</span></div>'+
-      '<div class="org-level"><span class="org-name"></span><span class="org-name-en"></span></div>'+
-      '<div class="org-range-row"><span class="org-range-label">'+(LANG==="fa"?'تعداد نفرات':'PERSONNEL RANGE')+'</span><strong class="org-range"></strong></div>'+
-      '<div class="org-force-visual" aria-label="'+(LANG==="fa"?'نمایش نمادین بازهٔ تعداد نفرات':'Illustrative visualization of the personnel range')+'"><div class="org-force-head"><span class="org-force-title">'+(LANG==="fa"?'نمایش نمادین نیروها':'ILLUSTRATIVE FORCE SCALE')+'</span><span class="org-force-count" data-target="'+scaleCount+'">۰ / '+scaleCount+'</span></div><div class="soldier-grid">'+icons+'</div><p class="org-force-note">'+(LANG==="fa"?'آیکون‌ها مقیاس بصری هستند؛ بازهٔ نفرات در بالا نمایش داده شده و هر آیکون معادل تعداد مشخصی نفر نیست.':'Icons are illustrative only; the personnel range is shown above and each icon does not represent a fixed number of people.')+'</p></div>';
-    nd.querySelector('.org-name').textContent=name;
-    nd.querySelector('.org-name-en').textContent=it.nameEn;
-    nd.querySelector('.org-range').textContent=range;
-    ctr.appendChild(nd);
-  });
-  setupOrgScrollScale();
-}
-
-function setupOrgScrollScale(){
-  var nodes=$$(".org-scroll-node");
-  if(!nodes.length)return;
-  var reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  function update(){
-    var vh=window.innerHeight||800;
-    nodes.forEach(function(node){
-      var rect=node.getBoundingClientRect();
-      /* Fill icons as each white panel travels through the central reading zone. */
-      var progress=reduced?(rect.top<vh*.85?1:0):Math.max(0,Math.min(1,(vh*.86-rect.top)/(vh*.58)));
-      var icons=$$(".soldier-icon",node),count=node.querySelector(".org-force-count");
-      var visible=Math.max(0,Math.min(icons.length,Math.round(icons.length*progress)));
-      icons.forEach(function(icon,i){icon.classList.toggle("is-counted",i<visible)});
-      if(count){count.textContent=LANG==="fa"?(new Intl.NumberFormat('fa-IR').format(visible)+' / '+new Intl.NumberFormat('fa-IR').format(icons.length)):(visible+' / '+icons.length)}
-      node.classList.toggle("org-in-view",rect.top<vh*.78&&rect.bottom>vh*.18);
-      node.style.setProperty('--scroll-progress',String(progress));
-    });
+  if (RM || first) { fill(); }
+  else {
+    W.clearTimeout(swapTimer);
+    this.rs.classList.add("is-swap");
+    swapTimer = W.setTimeout(fill, 220);
   }
-  var ticking=false;
-  function onScroll(){if(ticking)return;ticking=true;requestAnimationFrame(function(){update();ticking=false})}
-  window.addEventListener("scroll",onScroll,{passive:true});
-  window.addEventListener("resize",onScroll,{passive:true});
-  activeObservers.push({disconnect:function(){window.removeEventListener("scroll",onScroll);window.removeEventListener("resize",onScroll)}});
-  update();
+  if (!first) {
+    if (wantSay) { wantSay = false; say(nameOf(r) + " — " + catOfL(r.category)); }
+    route(IDX[r.id]);
+  }
+};
+Vitrine.prototype.reset = function () { var k = this.cur; this.cur = -1; this.set(k < 0 ? 0 : k); };
+Vitrine.prototype.measure = function () { this.sl = this.strip.scrollLeft; this.bb = this.strip.scrollWidth - this.strip.clientWidth; };
+Vitrine.prototype.tick = function () {
+  if (this.sl === this.lastSl) return;
+  this.lastSl = this.sl;
+  this.progI.style.transform = "scaleX(" + (this.bb > 0 ? clamp(Math.abs(this.sl) / this.bb, 0, 1) : 0) + ")";
+  this.sec.style.setProperty("--camo", (this.sl * .05).toFixed(1) + "px");
+};
+
+var VTRS = [];
+function buildVitrines() { VTRS = $$(".vitrine").map(function (s) { return new Vitrine(s); }); }
+function gotoRank(id, smooth) {
+  var r = BY[id]; if (!r) return;
+  VTRS.forEach(function (v) {
+    var j = v.list.indexOf(r);
+    if (j >= 0) { reveal(v.sec); wantSay = true; v.pick(j, smooth); }
+  });
+}
+function activeVitrine() {
+  var best = null, bd = 1e9;
+  VTRS.forEach(function (v) {
+    var rc = v.sec.getBoundingClientRect();
+    if (rc.bottom < 0 || rc.top > W.innerHeight) return;
+    var d = Math.abs((rc.top + rc.bottom) / 2 - W.innerHeight / 2);
+    if (d < bd) { bd = d; best = v; }
+  });
+  return best;
 }
 
-/* Init */
-function init(){
-  navEl=$("#stickyNav");
-  handleNavVis();setupProgress();setupParallax();setupScrollInd();heroParticles();
-  /* lang toggle */
-  var ltb=$("#langToggle");
-  if(ltb){ltb.addEventListener("click",function(){switchLang(LANG==="fa"?"en":"fa")})}
-  /* apply language (builds all content) */
-  switchLang(LANG);
-  requestAnimationFrame(function(){setupReveal()});
+var heroH = 0;
+function measure() {
+  if (els.hero) heroH = els.hero.offsetHeight;
 }
-if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
+
+/* the copy that opens away from the emblem, with the distance each part drifts */
+var HERO_PARTS = [[".hero-stage .kicker", -1.5], [".h-title .ln:first-of-type", -2.7],
+  [".h-title .ln:last-of-type", 2.7], [".h-rule", 0], [".hero-stage .lead", 1.9],
+  [".hero-cta", 2.5], [".hero-hud", 3.1]];
+var heroBits = [], heroIdle = false, heroArmed = false;
+function collectHero() {
+  heroBits = [];
+  for (var i = 0; i < HERO_PARTS.length; i++) {
+    var n = $(HERO_PARTS[i][0]);
+    if (n) { heroBits.push({ n: n, d: HERO_PARTS[i][1] }); }
+  }
+}
+function heroReset() {
+  var all = [els.heroMedia, els.sealWrap, els.halo].concat(heroBits.map(function (b) { return b.n; }));
+  for (var i = 0; i < all.length; i++) {
+    if (!all[i]) continue;
+    all[i].style.transition = ""; all[i].style.transform = ""; all[i].style.opacity = "";
+  }
+  if (els.heroMedia) els.heroMedia.style.clipPath = "";
+}
+function heroFrame(y) {
+  if (!els.hero) return;
+  var travel = Math.max(1, heroH - (W.innerHeight || 800));
+  /* on phones the hero is a static block — no pinned travel, so no maneuver */
+  if (y < 5 || travel < 140) {
+    if (!heroIdle) { heroIdle = true; heroReset(); }
+    return;
+  }
+  heroIdle = false;
+  var k = clamp(y / travel, 0, 1);
+  var p = ss(k, 0, .95);
+  if (!heroArmed) {
+    heroArmed = true;
+    for (var a = 0; a < heroBits.length; a++) { heroBits[a].n.style.willChange = "transform,opacity"; }
+  }
+  if (els.heroMedia) {
+    els.heroMedia.style.transition = "none";
+    els.heroMedia.style.opacity = (1 - p * .5).toFixed(3);
+    els.heroMedia.style.transform = "scale(" + (1 + p * .08).toFixed(4) + ")";
+  }
+  if (els.sealWrap) {
+    els.sealWrap.style.transition = "none";
+    els.sealWrap.style.transform = "translateY(" + (p * -4).toFixed(2) + "%) scale(" +
+      (1 + p * .22).toFixed(4) + ") rotate(" + (p * 5).toFixed(2) + "deg)";
+  }
+  /* the instruments open away from the emblem as it grows */
+  if (els.halo) {
+    els.halo.style.transition = "none";
+    els.halo.style.transform = "scale(" + (1 + p * .3).toFixed(4) + ") rotate(" + (p * -8).toFixed(2) + "deg)";
+  }
+  var t = ss(k, .06, .84), op = clamp(1 - t * 1.3, 0, 1);
+  for (var i = 0; i < heroBits.length; i++) {
+    var b = heroBits[i];
+    b.n.style.transition = "none";
+    b.n.style.opacity = op.toFixed(3);
+    b.n.style.transform = b.d ? "translateY(" + (t * b.d).toFixed(2) + "rem)" : "";
+  }
+}
+
+/* ---- anchors: native, fast — the wheel is never intercepted ------------- */
+D.addEventListener("click", function (e) {
+  if (e.defaultPrevented) return;
+  var a = e.target.closest && e.target.closest('a[href^="#"]');
+  if (!a) return;
+  var id = a.getAttribute("href");
+  if (id.length < 2) return;
+  var t = D.querySelector(id);
+  if (!t) return;
+  e.preventDefault();
+  if (id === "#top") W.scrollTo(0, 0);
+  else t.scrollIntoView({ behavior: RM ? "auto" : "smooth", block: "start" });
+  history.replaceState(null, "", id);
+});
+
+/* ---- the cinematic chapters ---------------------------------------------- */
+function ss(v, a, b) { var t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+var CHS = $$("[data-ch]").map(function (sec) {
+  return { sec: sec, img: sec.querySelector(".ch-media img"),
+    copy: sec.querySelector(".ch-copy"), leak: sec.querySelector(".ch-leak"),
+    ghost: sec.querySelector(".ch-ghost") };
+});
+var FIN = { sec: $(".finale"), img: document.querySelector(".fin-media img"),
+  body: $(".fin-body") };
+var railMax = 0, railH = 0;
+function cacheRanges() {
+  var vh = W.innerHeight, y = W.scrollY, r;
+  CHS.forEach(function (c) {
+    r = c.sec.getBoundingClientRect();
+    c.top = r.top + y; c.h = r.height; c.range = Math.max(1, r.height - vh);
+  });
+  if (FIN.sec) {
+    r = FIN.sec.getBoundingClientRect();
+    FIN.top = r.top + y; FIN.h = r.height; FIN.range = Math.max(1, r.height - vh);
+  }
+  railMax = Math.max(1, root.scrollHeight - vh);
+  if (railSq) railH = railSq.parentElement.clientHeight;
+  VTRS.forEach(function (v) { v.measure(); });
+}
+function chFrame(y) {
+  var vh = W.innerHeight, i, c, top, p;
+  for (i = 0; i < CHS.length; i++) {
+    c = CHS[i];
+    top = c.top - y;
+    if (top + c.h < -80 || top > vh + 80) continue;
+    p = clamp(-top / c.range, 0, 1);
+    if (RM) { if (c.copy) { c.copy.style.opacity = "1"; c.copy.style.transform = "none"; } continue; }
+    if (c.img) c.img.style.transform = "scale(" + (1.05 + p * .13).toFixed(4) + ") translateY(" + ((p - .5) * 3.4).toFixed(2) + "%)";
+    if (c.ghost) c.ghost.style.transform = "translateX(" + ((p - .5) * (rtl() ? 10 : -10)).toFixed(2) + "%)";
+    if (c.copy) {
+      var inK = ss(p, .04, .26), outK = 1 - ss(p, .74, .96);
+      c.copy.style.opacity = (inK * outK).toFixed(3);
+      c.copy.style.transform = "translateY(" + ((1 - inK) * 1.8 - (1 - outK) * 1.1).toFixed(2) + "rem)";
+    }
+    if (c.leak) {
+      c.leak.style.opacity = (Math.sin(p * Math.PI) * .7).toFixed(3);
+      c.leak.style.transform = "translateX(" + ((p - .5) * 16).toFixed(1) + "%)";
+    }
+  }
+  if (FIN.sec) {
+    top = FIN.top - y;
+    if (top + FIN.h > -80 && top < vh + 80) {
+      p = clamp(-top / FIN.range, 0, 1);
+      if (FIN.img) FIN.img.style.transform = "scale(" + (1.08 + p * .16).toFixed(4) + ")";
+      if (FIN.body) {
+        var k = ss(p, .05, .22);
+        FIN.body.style.opacity = String(k);
+        FIN.body.style.transform = "translateY(" + ((1 - k) * 2).toFixed(2) + "rem) scale(" + (.97 + k * .03).toFixed(4) + ")";
+      }
+    }
+  }
+}
+
+/* ---- the HUD scroll rail -------------------------------------------------- */
+var railSq = $("#railSq");
+function railFrame(y) {
+  if (!railSq) return;
+  var p = railMax > 0 ? clamp(y / railMax, 0, 1) : 0;
+  railSq.style.transform = "translateY(" + (p * Math.max(0, railH - 8)).toFixed(1) + "px)";
+}
+
+/* ---- slot odometers for the facts ----------------------------------------- */
+function odometer() {
+  if (!("IntersectionObserver" in W) || RM) return;
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      if (!e.isIntersecting) return;
+      io.unobserve(e.target);
+      Array.prototype.forEach.call(e.target.querySelectorAll("[data-num]"), function (n, i) {
+        var to = +n.getAttribute("data-num");
+        W.setTimeout(function () {
+          var start = W.performance ? performance.now() : Date.now();
+          (function tick(now) {
+            var k = clamp((now - start) / 950, 0, 1);
+            n.textContent = nf(Math.round(to * (1 - Math.pow(1 - k, 3))));
+            if (k < 1) W.requestAnimationFrame(tick);
+          })(start);
+        }, i * 150);
+      });
+    });
+  }, { threshold: .6 });
+  $$(".facts,.fin-facts").forEach(function (n) { io.observe(n); });
+}
+/* ---- the dust field: brass motes drifting through the hero light ---------- */
+var dust = {
+  cv: $("#heroDust"), c: null, ps: [], w: 0, h: 0, alive: false,
+  size: function () {
+    if (!this.cv) return;
+    var dpr = Math.min(W.devicePixelRatio || 1, 2);
+    this.w = this.cv.clientWidth; this.h = this.cv.clientHeight;
+    this.cv.width = Math.round(this.w * dpr); this.cv.height = Math.round(this.h * dpr);
+    this.c = this.cv.getContext("2d"); this.c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var n = Math.round(clamp(this.w * this.h / 22000, 40, 110)), i;
+    this.ps = [];
+    for (i = 0; i < n; i++) this.ps.push(this.mk(true));
+    this.draw(0);
+  },
+  mk: function (init) {
+    return { x: Math.random() * this.w, y: init ? Math.random() * this.h : this.h + 8,
+      r: Math.random() * 1.5 + .35, vy: -(Math.random() * .16 + .03), vx: (Math.random() - .5) * .07,
+      a: Math.random() * .5 + .08, tw: Math.random() * 6.28, gold: Math.random() < .55 };
+  },
+  draw: function (t) {
+    if (!this.c) return;
+    var i, p, a;
+    this.c.clearRect(0, 0, this.w, this.h);
+    for (i = 0; i < this.ps.length; i++) {
+      p = this.ps[i];
+      if (!RM) {
+        p.x += p.vx; p.y += p.vy; p.tw += .018;
+        if (p.y < -8 || p.x < -8 || p.x > this.w + 8) this.ps[i] = p = this.mk(false);
+      }
+      a = p.a * (.55 + .45 * Math.sin(p.tw + t * .0012));
+      this.c.beginPath();
+      this.c.fillStyle = p.gold ? "rgba(214,188,124," + a.toFixed(3) + ")" : "rgba(233,230,219," + (a * .55).toFixed(3) + ")";
+      this.c.arc(p.x, p.y, p.r, 0, 6.283); this.c.fill();
+    }
+  }
+};
+/* the effects follow the scroll with a short settle (~6 frames). the scroll
+   itself stays native — only the parallax is eased, so nothing lags behind
+   the wheel; it simply stops snapping. */
+var easeY = -1, lastEased = -1;
+function frame(ts) {
+  var y = W.scrollY;
+  if (dust.c && y < heroH * 1.15 && !RM) dust.draw(ts || 0);
+  if (easeY < 0 || RM) easeY = y;
+  else {
+    var d = y - easeY;
+    if (d > -0.5 && d < 0.5) easeY = y;
+    else easeY += d * .16;
+  }
+  if (easeY !== lastEased) {
+    lastEased = easeY;
+    heroFrame(easeY);
+    chFrame(easeY);
+    railFrame(easeY);
+  }
+  for (var i = 0; i < VTRS.length; i++) VTRS[i].tick();
+  W.requestAnimationFrame(frame);
+}
+
+/* ===== 6. card details ====================================================== */
+function row(k, v) {
+  return '<div class="rs-detail"><p class="rs-k">' + k + '</p><p class="rs-v">' + v + '</p></div>';
+}
+function details(r) {
+  var u = unitsOf(r.id);
+  return row(L("group"), esc(catOfL(r.category))) +
+    row(L("dUnit"), u.length
+      ? u.map(function (h) {
+          return '<button type="button" class="lg-chip" data-ech="' + esc(h.id) + '" data-cur>' + esc(nameH(h)) + '</button>';
+        }).join(" ")
+      : '<em>' + L("noUnit") + '</em>') +
+    row(L("dNo"), '<span style="direction:ltr;unicode-bidi:isolate">' + nf(pad(r.order)) + '</span> <em>' + L("of") + '</em>');
+}
+function reach(r) {
+  var u = unitsOf(r.id);
+  if (!u.length) return "";
+  var lo = Math.min.apply(null, u.map(function (h) { return h.lo; }));
+  var hi = Math.max.apply(null, u.map(function (h) { return h.hi; }));
+  var s = ep(lo), w = Math.max(ep(hi) - ep(lo), 2);
+  var names = u.map(function (h) {
+    return '<button type="button" class="lg-chip" data-ech="' + esc(h.id) + '" data-cur>' + esc(nameH(h)) + '</button>';
+  }).join(" ");
+  return '<p class="reach-k mono">' + L("reach") + '</p>' +
+    '<div class="reach-bar"><i class="reach-fill" style="--s:' + s.toFixed(2) + '%;--w:' + w.toFixed(2) + '%"></i></div>' +
+    '<div class="reach-lab mono"><span>' + names + '</span><span>' +
+      grp(lo) + (lang === "fa" ? " تا " : "\u2013") + grp(hi) + ' ' + L("reachSub") + '</span></div>';
+}
+
+/* ===== 7. cursor, reveals, input =========================================== */
+var cur1 = { x: 0, y: 0 }, curEl = $("#cursor"), curOn = false;
+D.addEventListener("pointermove", function (e) {
+  if (e.pointerType !== "mouse") return;
+  cur1.x = e.clientX; cur1.y = e.clientY;
+  if (!curOn) { curOn = true; curEl.classList.add("on"); }
+  curEl.style.transform = "translate3d(" + e.clientX + "px," + e.clientY + "px,0)";
+  curEl.classList.toggle("big", !!(e.target.closest && e.target.closest("[data-cur]")));
+}, { passive: true });
+
+function reveals() {
+  var nodes = $$("[data-rv]");
+  if (!("IntersectionObserver" in W)) { nodes.forEach(function (n) { n.classList.add("in"); }); return; }
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+  }, { rootMargin: "0px 0px -12% 0px", threshold: .12 });
+  nodes.forEach(function (n, i) { n.style.setProperty("--d", (i % 5) * 90 + "ms"); io.observe(n); });
+  var rows = $$(".ech");
+  var io2 = new IntersectionObserver(function (es) {
+    es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io2.unobserve(e.target); } });
+  }, { threshold: .3 });
+  rows.forEach(function (n) { io2.observe(n); });
+  var io3 = new IntersectionObserver(function (es) {
+    es.forEach(function (e) { if (e.isIntersecting) e.target.classList.add("in"); });
+  }, { threshold: .16 });
+  $$(".ch,.finale").forEach(function (n) { io3.observe(n); });
+}
+
+D.addEventListener("click", function (e) {
+  if (suppressClick) { e.preventDefault(); return; }
+  var b = e.target.closest("[data-rank]");
+  if (b) { e.preventDefault(); gotoRank(b.getAttribute("data-rank")); return; }
+  var h = e.target.closest("[data-ech]");
+  if (h) {
+    e.preventDefault();
+    var li = D.querySelector('.ech[data-ech="' + h.getAttribute("data-ech") + '"]');
+    if (li) { li.scrollIntoView({ block: "center" }); li.classList.add("in"); }
+    return;
+  }
+  var g = e.target.closest(".idx-row");
+  if (g) {
+    e.preventDefault();
+    var cat = g.getAttribute("data-cat");
+    for (var i = 0; i < ALL.length; i++) if (ALL[i].category === cat) { gotoRank(ALL[i].id); break; }
+  }
+});
+D.addEventListener("mouseover", function (e) {
+  var g = e.target.closest && e.target.closest(".idx-row");
+  if (!g) return;
+  els.prevImg.style.backgroundImage = "url('" + PHOTO[g.getAttribute("data-cat")] + "')";
+  els.prev.classList.add("on");
+});
+D.addEventListener("mouseout", function (e) {
+  if (e.target.closest && e.target.closest(".idx-row")) els.prev.classList.remove("on");
+});
+D.addEventListener("keydown", function (e) {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+    var v = activeVitrine();
+    if (!v) return;
+    var d = (e.key === "ArrowRight") === !rtl() ? 1 : -1;
+    e.preventDefault(); v.step(d);
+  }
+});
+W.addEventListener("scroll", function () {
+  els.top.classList.toggle("solid", W.scrollY > 40);
+}, { passive: true });
+
+/* ===== 8. language + routing =============================================== */
+function applyLang(next) {
+  lang = next;
+  root.setAttribute("lang", lang);
+  root.setAttribute("dir", lang === "fa" ? "rtl" : "ltr");
+  root.setAttribute("data-lang", lang);
+  D.title = L("title");
+  $$("[data-i18n]").forEach(function (n) { n.textContent = L(n.getAttribute("data-i18n")); });
+  $$("[data-num]").forEach(function (n) { n.textContent = nf(n.getAttribute("data-num")); });
+  splitWords();
+  $("#langBtn").textContent = L("langBtn");
+  buildEchs(); buildIdx(); buildMarq(); buildAxis();
+  VTRS.forEach(function (v) {
+    v.sec.querySelector(".rs-prev").setAttribute("aria-label", L("prev"));
+    v.sec.querySelector(".rs-next").setAttribute("aria-label", L("next"));
+    v.build(); v.reset();
+  });
+  measure();
+  cacheRanges();
+}
+$("#langBtn").addEventListener("click", function () { applyLang(lang === "fa" ? "en" : "fa"); });
+
+var routing = false;
+function route(i) {
+  if (routing) return;
+  var h = "#/rank/" + ALL[i].id;
+  if (W.location.hash !== h) { routing = true; history.replaceState(null, "", h); routing = false; }
+}
+function fromHash() {
+  var m = /^#\/rank\/([\w-]+)$/.exec(W.location.hash || "");
+  if (!m || IDX[m[1]] === undefined) return false;
+  var i = IDX[m[1]];
+  W.setTimeout(function () { gotoRank(m[1], false); }, 60);
+  return true;
+}
+
+/* ===== 9. boot ============================================================= */
+buildMarq(); buildVitrines(); buildAxis(); buildEchs(); buildIdx();
+collectHero(); measure();
+applyLang("fa");
+reveals();
+odometer();
+dust.size();
+W.requestAnimationFrame(frame);
+D.addEventListener("DOMContentLoaded", function () { root.classList.add("ready"); });
+W.setTimeout(function () { root.classList.add("ready"); }, 120);
+W.setTimeout(function () { root.classList.add("lit"); }, 3000);
+if (D.fonts && D.fonts.ready) D.fonts.ready.then(function () { measure(); cacheRanges(); root.classList.add("ready"); });
+var rz = 0;
+W.addEventListener("resize", function () {
+  W.clearTimeout(rz);
+  rz = W.setTimeout(function () {
+    measure();
+    cacheRanges();
+    dust.size();
+  }, 160);
+});
+W.addEventListener("load", function () { measure(); cacheRanges(); fromHash(); });
 })();

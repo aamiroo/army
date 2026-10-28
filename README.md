@@ -24,17 +24,19 @@ The default language is Persian (Farsi) with an **RTL** layout; English (**LTR**
 
 ### Features
 
-- **Full bilingual support** — Persian (RTL, default) and English (LTR) with a one-click toggle; the choice is stored in `localStorage`.
-- **Cinematic hero section** — fixed hero with a live HTML5 **Canvas** particle background, scroll parallax on the emblem, and a progressive text reveal.
-- **Scroll-choreographed content** — full-bleed background images with a slow "Ken Burns" zoom tied to scroll progress, interleaved between rank categories.
-- **5 rank categories, 21 ranks** — each rank shown as a chip card with an insignia image; clicking (or pressing Enter/Space) opens a detail modal.
-- **Detail modal** — shows rank insignia, category badge, bilingual name and description, with previous/next navigation (also via arrow keys).
-- **Hierarchy timeline** — all ranks plotted in ascending order with active-section highlighting.
-- **Structure / org section** — a top-to-bottom overview of the five command levels (currently presenting placeholder data, editable in `data.js`).
-- **Sticky navigation** — appears after scrolling past the hero, highlights the section in view (scroll-spy via `IntersectionObserver`).
-- **Scroll progress bar** and **scroll-reveal animations** for sections and cards.
-- **Reduced-motion support** — respects `prefers-reduced-motion: reduce` and disables heavy animations accordingly.
-- **Accessibility basics** — keyboard-navigable rank chips and modal, `role="button"`, `role="dialog"`, ARIA labels, `tabindex`.
+- **Full bilingual support** — Persian (RTL, default) and English (LTR) with a one-click toggle.
+- **Emblem-led hero** — the first screen is built around the Army seal (`images/Seal_of_the_Islamic_Republic_of_Iran_Army.svg`): it hangs between the two words of the title, ringed by three instruments (a dashed orbit, a masked brass arc and a tick-marked dial bezel) that turn at their own speeds over a brass halo, a canvas dust field, a drafting grid and one raking beam of light. Scrolling through the pinned hero opens the words apart and fades them out while the emblem swells and its instruments spread, so the section hands off to the marquee with the seal alone on screen.
+- **Native, unlagged scroll** — no wheel interception and no lerped smoothing; the page scrolls at exactly the speed your input sets (anchor links use the browser's own smooth jump).
+- **Cinematic chapters (Huxley-Saga style)** — four full-bleed pinned photo plates (`image/cinematic-01..03`, `image/Untitled.png`) with glitch clip-path wipes, scroll-linked zoom/parallax, drifting outline "ghost" titles, light leaks and word-blink text reveals.
+- **Character-card rank vitrines** — the 21 ranks are split into **three vitrines placed between the photo chapters** (`#vitrine1` ranks ۰۱–۰۹, `#vitrine2` ۱۰–۱۴, `#vitrine3` ۱۵–۲۱). Each presents one rank at a time like a hero card (big media plate + bordered copy panel with name, description and Class/Appears-in style detail rows + corner brackets), driven by a native horizontal thumbnail strip (drag, swipe, shift+wheel, arrows, click) with blink/wipe swap animations; the page is never gated behind it. `images/hero-bg.jpg` (camo) is the section's living background texture, drifting with the strip.
+- **Compositor-only motion** — every scroll-linked effect animates `transform`/`opacity` only: no `backdrop-filter` or `mix-blend-mode` on scrolling layers, cached section geometry (no per-frame layout reads) and frame updates that skip entirely when the scroll position has not changed.
+- **Detail dossier** — the plate + dossier swap in sync with the board under the center marker; per-rank command-reach bars.
+- **Command atlas** — nine echelons on a logarithmic personnel axis with insignia chips.
+- **Groups index** — five groups with hover photo previews.
+- **Cinematic finale** — closing quote framed by drawn hairlines, slot-odometer summary stats (۲۰۲۶ · ۲۱ ·  · ۹) and a curtain footer.
+- **HUD details** — grain overlay, custom cursor, corner brackets, fixed scroll rail with brass square.
+- **Reduced-motion support** — respects `prefers-reduced-motion: reduce`.
+- **Accessibility basics** — keyboard-navigable rail and chips, `aria-live` rank announcements, ARIA labels.
 
 ### Project structure
 
@@ -51,7 +53,7 @@ army/
 ├── darage/                    # Rank insignia images (21 PNGs, referenced by data.js)
 ├── image/                     # Cinematic section backgrounds (3 images)
 ├── images/
-│   ├── hero-bg.jpg            # Hero background
+│   ├── hero-bg.jpg            # Vitrine camo backdrop
 │   ├── Seal_of_the_Islamic_Republic_of_Iran_Army.svg
 │   └── ranks/                 # Legacy SVG rank badges (not currently used)
 ├── New Folder/                # Unused leftover folder
@@ -143,17 +145,16 @@ Rank insignia images correspond to the `insignia` paths in `data.js` and live in
 
 ### ویژگی‌ها
 
-- **پشتیبانی کامل از دو زبان** — فارسی (RTL، پیش‌فرض) و انگلیسی (LTR) با یک دکمه برای جابه‌جایی؛ انتخاب کاربر در `localStorage` ذخیره می‌شود.
-- **بخش قهرمان (Hero) سینمایی** — ناحیهٔ ثابت با پس‌زمینهٔ ذرات زندهٔ **Canvas**، پارالاکس روی نشان ارتش و نمایان‌شدن تدریجی متن.
-- **محتوا بر پایهٔ اسکرول** — تصاویر تمام‌عرض زمینه با بزرگ‌نمایی آهستهٔ «Ken Burns» مرتبط با پیشرفت اسکرول، در میان بخش‌های دسته‌بندی درجات.
-- **۵ دسته و ۲۱ درجه** — هر درجه به‌صورت کارت نشان با تصویر نشان (insignia) نمایش داده می‌شود؛ کلیک (یا Enter/Space) یک پنجرهٔ جزئیات باز می‌کند.
-- **پنجرهٔ جزئیات** — شامل نشان درجه، برچسب دسته، نام دوزبانه و توضیحات، با پیمایش به درجهٔ قبل/بعد (و پشتیبانی از کلیدهای جهتی).
-- **خط زمان سلسله‌مراتب** — همهٔ درجات به ترتیب صعودی با هایلایت درجهٔ فعال.
-- **بخش ساختار / سازمان** — نمای کلی از پنج سطح فرماندهی (در حال حاضر با دادهٔ placeholder که در `data.js` قابل ویرایش است).
-- **ناوبری چسبان** — پس از رد شدن از قهرمان نمایان می‌شود و بخشِ در حال مشاهده را هایلایت می‌کند (scroll-spy با `IntersectionObserver`).
-- **نوار پیشرفت اسکرول** و **انیمیشن‌های reveal** برای بخش‌ها و کارت‌ها.
-- **پشتیبانی از کاهش حرکت** — به `prefers-reduced-motion: reduce` احترام می‌گذارد.
-- **مبانی دسترس‌پذیری** — کارت‌های درجات و پنجرهٔ جزئیات با صفحه‌کلید قابل استفاده‌اند (`role="button"`، `role="dialog"`، `aria-label`، `tabindex`).
+- **پشتیبانی کامل از دو زبان** — فارسی (RTL، پیش‌فرض) و انگلیسی (LTR) با یک دکمه برای جابه‌جایی.
+- **نشانِ ارتش، محورِ صفحهٔ اول** — نشان ارتش (`images/Seal_of_the_Islamic_Republic_of_Iran_Army.svg`) میان دو واژهٔ تیتر آویزان است و سه حلقه دور آن (مدارِ خط‌چین، کمانِ برنجی ماسک‌شده و بزلِ درجه‌بندی‌شده) با سرعت‌های متفاوت می‌چرخند؛ زیرشان هالهٔ برنجی، ذرات بوم Canvas، شبکهٔ نقشه‌کشی و یک پرتو نورِ مایل. با اسکرول در هیرو، واژه‌ها از هم باز می‌شوند و محو می‌گردند، نشان بزرگ‌تر می‌شود و حلقه‌ها از هم می‌فاصلند — تا بخش بعدی با نشانِ تنها روی صفحه تحویل گرفته شود.
+- **اسکرول بومی و بدون تأخیر** — هیچ مداخله‌ای در چرخ ماوس انجام نمی‌شود و نرم‌کردن اینرتیالی وجود ندارد؛ صفحه دقیقاً با سرعت ورودی شما حرکت می‌کند (لینک‌های داخلی از پرش نرم خود مرورگر استفاده می‌کنند).
+- **چهار فصل سینمایی تمام‌عرض به سبک Huxley Saga** — وایپ کلیپ‌پث گلیچ، زوم/پارالاکس وابسته به اسکرول، تیترهای بزرگِ خطی (ghost)، نشت نور و نمایان‌شدن کلمه‌به‌کلمه.
+- **سه ویترین کارتِ درجه‌ها** — ۲۱ درجه به **سه ویترین** تقسیم شده و **بین عکس‌های فصل‌ها** قرار گرفته‌اند (`#vitrine1` درجات ۰۱–۰۹، `#vitrine2` ۱۰–۱۴، `#vitrine3` ۱۵–۲۱) و دیگر همه یک‌جا نیستند. هر ویترین یک درجه را مثل یک کاراکتر معرفی می‌کند: مدیای بزرگ + پنل حاشیه‌دار با نام، توضیح و ردیف‌های جزئیات (گروه / یکان فرماندهی / شماره) + براکت‌های گوشه؛ انتخاب با نوار تامبنیل‌های افقیِ بومی (کشیدن، سوایپ، shift+چرخ، کلیدها، کلیک) و جابه‌جایی با انیمیشن چشمک/وایپ — هرگز مانع عبور صفحه نمی‌شود؛ `images/hero-bg.jpg` (استتار) پس‌زمینهٔ زندهٔ همین بخش‌هاست.
+- **حرکت فقط روی کامپوزیتور** — همهٔ جلوه‌های وابسته به اسکرول تنها `transform`/`opacity` را تغییر می‌دهند: بدون `backdrop-filter` و `mix-blend-mode` روی لایه‌های در حال اسکرول، هندسهٔ بخش‌ها کش می‌شود (بدون خواندن layout در هر فریم) و وقتی محل اسکرول تغییر نکرده، محاسبات فریم رد می‌شود.
+- **پروندهٔ هم‌زمان هر درجه**، **مقیاس فرماندهی** (نه یکان، محور لگاریتمی)، **فهرست پنج گروه** با پیش‌نمای تصویری.
+- **پایان‌بندی سینمایی** — نقل‌قول قاب‌شده با خطوط افقی، شمارندهٔ slot برای آمار (۲۰۲۶ · ۲۱ · ۵ · ۹) و فوتر پرده‌ای.
+- **جزئیات HUD** — گرین، مکانگر سفارشی، براکت‌های گوشه، ریل پیشرفتِ اسکرول.
+- **احترام به `prefers-reduced-motion`** و **پایه‌های دسترس‌پذیری** (پیمایش صفحه‌کلیدی، اعلام زندهٔ درجه فعال).
 
 ### ساختار پروژه
 
@@ -170,7 +171,7 @@ army/
 ├── darage/                    # تصاویر نشان درجات (۲۱ فایل PNG که در data.js به آن‌ها اشاره شده)
 ├── image/                     # پس‌زمینه‌های سینمایی (۳ تصویر)
 ├── images/
-│   ├── hero-bg.jpg            # پس‌زمینهٔ قهرمان
+│   ├── hero-bg.jpg            # پس‌زمینهٔ استتار ویترین‌ها
 │   ├── Seal_of_the_Islamic_Republic_of_Iran_Army.svg
 │   └── ranks/                 # نشان‌های SVG قدیمی (در حال حاضر استفاده نمی‌شوند)
 ├── New Folder/                # پوشهٔ باقی‌ماندهٔ بلااستفاده
