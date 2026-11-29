@@ -870,3 +870,52 @@ footer p{color:#e1e8e0}
   .org-counter-level{font-size:.72rem}
 }
 @media(prefers-reduced-motion:reduce){.org-section .org-node{transition:none;opacity:1;transform:none}}
+
+/* === Header / footer polish === */
+#stickyNav{border-bottom-color:rgba(196,209,196,.14);box-shadow:0 6px 24px rgba(6,14,8,.16)}
+#stickyNav.visible{
+  background:linear-gradient(180deg,#203126,#18261c);
+  border-bottom-color:rgba(196,209,196,.24);
+  box-shadow:0 10px 32px rgba(6,14,8,.24)
+}
+.nav-inner{
+  padding-inline:clamp(1rem,3.5vw,4.5rem);gap:.25rem;
+  overscroll-behavior-inline:contain;scroll-snap-type:x proximity
+}
+.nav-brand-emblem{width:34px;height:34px;opacity:1}
+.nav-brand-name{font-weight:700;letter-spacing:.06em}
+.nav-brand:focus-visible,.nav-link:focus-visible,.lang-toggle:focus-visible{
+  outline:2px solid #c5d1c4;outline-offset:-3px
+}
+.nav-link{
+  padding-inline:clamp(.7rem,1.4vw,1.05rem);line-height:60px;scroll-snap-align:center;
+  transition:color .3s var(--ease),background .3s var(--ease),border-color .3s var(--ease)
+}
+.nav-link:hover,.nav-link:focus-visible{background:rgba(255,255,255,.07);color:#fff}
+.nav-link.active{background:rgba(255,255,255,.1);border-bottom-color:#c5d1c4;color:#fff}
+.lang-toggle{
+  min-width:3.4rem;padding:.42rem .8rem;border-radius:999px;
+  background:rgba(255,255,255,.06);letter-spacing:.06em
+}
+.lang-toggle:hover,.lang-toggle:focus-visible{background:#dce5dc;color:#1c2a20;border-color:#dce5dc}
+
+footer{
+  padding:clamp(3rem,8vw,5rem) 1.5rem;background:#18261c;
+  border-top:1px solid rgba(196,209,196,.14)
+}
+footer::before{
+  top:0;left:50%;right:auto;transform:translateX(-50%);
+  width:min(420px,62%);background:linear-gradient(90deg,transparent,#728673,transparent)
+}
+footer::after{content:'';display:block;width:28px;height:1px;margin:1.25rem auto 0;background:#728673;opacity:.7}
+footer p{max-inline-size:68ch;margin-inline:auto;font-size:.82rem;line-height:1.9;letter-spacing:.02em;color:#dce5dc}
+@media(max-width:1000px){
+  .nav-inner{padding-inline:.75rem;gap:.1rem}
+  .nav-link{padding-inline:.6rem;font-size:.78rem}
+  .lang-toggle{min-width:3rem;padding:.38rem .7rem}
+}
+@media(max-width:600px){
+  .nav-brand-emblem{width:30px;height:30px}
+  .nav-link{padding-inline:.5rem;font-size:.72rem}
+  footer p{font-size:.78rem}
+}
