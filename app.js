@@ -467,27 +467,24 @@ function closeDetail(){
   lastFocusedElement=null;
 }
 
-/* Org section: personnel ranges supplied for this project; icons are a visual scale only. */
+/* Org section: U.S. Army-style personnel counter using the supplied soldier silhouette. */
+var SOLDIER_ICON='<img class="soldier-silhouette" src="images/soldier-silhouette.png" alt="" aria-hidden="true">';
+
 function renderOrg(){
   var ctr=$("#orgChart");if(!ctr||typeof hierarchyData==="undefined")return;
   hierarchyData.forEach(function(it,index){
     var nd=el("article","org-node reveal org-scroll-node");
     nd.setAttribute("data-level",String(index));
     nd.setAttribute("data-org-id",it.id||String(index));
-    var scaleCount=Number(it.scale)||6;
-    var icons='';
-    for(var i=0;i<scaleCount;i++){
-      icons += '<span class="soldier-icon" aria-hidden="true"><svg viewBox="0 0 24 30" focusable="false"><circle cx="12" cy="5" r="4"/><path d="M5 13Q5 10 8 10H16Q19 10 19 13L21 23H16L15 17V29H9V17L8 23H3Z"/></svg></span>';
-    }
     var name=LANG==="fa"?it.name:it.nameEn;
     var range=LANG==="fa"?it.rangeFa:it.rangeEn;
     nd.innerHTML='<div class="org-card-top"><span class="org-step">'+String(index+1).padStart(2,'0')+'</span><span class="org-kicker">'+(LANG==="fa"?'سطح سازمانی':'ORGANIZATIONAL ECHELON')+'</span></div>'+
       '<div class="org-level"><span class="org-name"></span><span class="org-name-en"></span></div>'+
-      '<div class="org-range-row"><span class="org-range-label">'+(LANG==="fa"?'تعداد نفرات':'PERSONNEL RANGE')+'</span><strong class="org-range"></strong></div>'+
-      '<div class="org-force-visual" aria-label="'+(LANG==="fa"?'نمایش نمادین بازهٔ تعداد نفرات':'Illustrative visualization of the personnel range')+'"><div class="org-force-head"><span class="org-force-title">'+(LANG==="fa"?'نمایش نمادین نیروها':'ILLUSTRATIVE FORCE SCALE')+'</span><span class="org-force-count" data-target="'+scaleCount+'">۰ / '+scaleCount+'</span></div><div class="soldier-grid">'+icons+'</div><p class="org-force-note">'+(LANG==="fa"?'آیکون‌ها مقیاس بصری هستند؛ بازهٔ نفرات در بالا نمایش داده شده و هر آیکون معادل تعداد مشخصی نفر نیست.':'Icons are illustrative only; the personnel range is shown above and each icon does not represent a fixed number of people.')+'</p></div>';
+      '<div class="org-force-visual" aria-label="'+(LANG==="fa"?'بازه تعداد نیروها':'Personnel strength')+'"><div class="org-force-icon">'+SOLDIER_ICON+'</div><div class="org-force-info"><strong class="org-force-number"></strong><span class="org-force-label">'+(LANG==="fa"?'نفرات':'SOLDIERS')+'</span></div></div>';
     nd.querySelector('.org-name').textContent=name;
     nd.querySelector('.org-name-en').textContent=it.nameEn;
-    nd.querySelector('.org-range').textContent=range;
+    var compactRange=range.replace(/^حدود\s*/, '').replace(/^Approximately\s*/i, '').replace(/\s*نفرات?$/, '').replace(/\s*personnel$/i, '').replace(/\s+تا\s+/, '–').replace(/\s+to\s+/i, '–');
+    nd.querySelector('.org-force-number').textContent=compactRange;
     ctr.appendChild(nd);
   });
   setupOrgScrollScale();
@@ -501,12 +498,7 @@ function setupOrgScrollScale(){
     var vh=window.innerHeight||800;
     nodes.forEach(function(node){
       var rect=node.getBoundingClientRect();
-      /* Fill icons as each white panel travels through the central reading zone. */
       var progress=reduced?(rect.top<vh*.85?1:0):Math.max(0,Math.min(1,(vh*.86-rect.top)/(vh*.58)));
-      var icons=$$(".soldier-icon",node),count=node.querySelector(".org-force-count");
-      var visible=Math.max(0,Math.min(icons.length,Math.round(icons.length*progress)));
-      icons.forEach(function(icon,i){icon.classList.toggle("is-counted",i<visible)});
-      if(count){count.textContent=LANG==="fa"?(new Intl.NumberFormat('fa-IR').format(visible)+' / '+new Intl.NumberFormat('fa-IR').format(icons.length)):(visible+' / '+icons.length)}
       node.classList.toggle("org-in-view",rect.top<vh*.78&&rect.bottom>vh*.18);
       node.style.setProperty('--scroll-progress',String(progress));
     });
