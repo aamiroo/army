@@ -467,47 +467,80 @@ function closeDetail(){
   lastFocusedElement=null;
 }
 
-/* Org section: U.S. Army-style personnel counter using the supplied soldier silhouette. */
-var SOLDIER_ICON='<img class="soldier-silhouette" src="images/soldier-silhouette.png" alt="" aria-hidden="true">';
+/* Org section: U.S. Army-inspired sticky personnel counter + progressive echelons. */
+var SOLDIER_ICON='<img class="org-counter-soldier" src="images/soldier-silhouette.png" alt="" aria-hidden="true">';
+var ORG_COUNTS=[];
+
+function orgRangeValue(it){
+  var raw=String((LANG==="fa"?it.rangeFa:it.rangeEn)||"");
+  var text=raw.replace(/[۰-۹٠-٩]/g,function(d){var c=d.charCodeAt(0);return String(c>=0x06f0?c-0x06f0:c-0x0660)}).replace(/[٬،,]/g,"");
+  var nums=(text.match(/\d+/g)||[]).map(Number);
+  return nums.length?Math.max.apply(null,nums):(Number(it.scale)||0);
+}
+function orgFormatNumber(n){return LANG==="fa"?new Intl.NumberFormat("fa-IR").format(n):new Intl.NumberFormat("en-US").format(n)}
 
 function renderOrg(){
   var ctr=$("#orgChart");if(!ctr||typeof hierarchyData==="undefined")return;
+  ORG_COUNTS=[];
+  var counter=el("div","org-counter");
+  counter.setAttribute("aria-label",LANG==="fa"?'تعداد نیروها':'Personnel strength');
+  counter.innerHTML='<div class="org-counter-icon">'+SOLDIER_ICON+'</div><div class="org-counter-body"><strong class="org-counter-number">'+orgFormatNumber(0)+'</strong><span class="org-counter-label">'+(LANG==="fa"?'نفرات':'SOLDIERS')+'</span><span class="org-counter-level"></span></div>';
+  ctr.appendChild(counter);
   hierarchyData.forEach(function(it,index){
-    var nd=el("article","org-node reveal org-scroll-node");
+    var nd=el("article","org-node org-scroll-node");
     nd.setAttribute("data-level",String(index));
     nd.setAttribute("data-org-id",it.id||String(index));
     var name=LANG==="fa"?it.name:it.nameEn;
     var range=LANG==="fa"?it.rangeFa:it.rangeEn;
     nd.innerHTML='<div class="org-card-top"><span class="org-step">'+String(index+1).padStart(2,'0')+'</span><span class="org-kicker">'+(LANG==="fa"?'سطح سازمانی':'ORGANIZATIONAL ECHELON')+'</span></div>'+
       '<div class="org-level"><span class="org-name"></span><span class="org-name-en"></span></div>'+
-      '<div class="org-force-visual" aria-label="'+(LANG==="fa"?'بازه تعداد نیروها':'Personnel strength')+'"><div class="org-force-icon">'+SOLDIER_ICON+'</div><div class="org-force-info"><strong class="org-force-number"></strong><span class="org-force-label">'+(LANG==="fa"?'نفرات':'SOLDIERS')+'</span></div></div>';
+      '<div class="org-range-row"><span class="org-range-label">'+(LANG==="fa"?'تعداد نفرات':'PERSONNEL RANGE')+'</span><strong class="org-range"></strong></div>';
     nd.querySelector('.org-name').textContent=name;
     nd.querySelector('.org-name-en').textContent=it.nameEn;
-    var compactRange=range.replace(/^حدود\s*/, '').replace(/^Approximately\s*/i, '').replace(/\s*نفرات?$/, '').replace(/\s*personnel$/i, '').replace(/\s+تا\s+/, '–').replace(/\s+to\s+/i, '–');
-    nd.querySelector('.org-force-number').textContent=compactRange;
+    nd.querySelector('.org-range').textContent=range;
     ctr.appendChild(nd);
+    ORG_COUNTS.push(orgRangeValue(it));
   });
   setupOrgScrollScale();
 }
 
 function setupOrgScrollScale(){
-  var nodes=$$(".org-scroll-node");
-  if(!nodes.length)return;
-  var reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var nodes=$$(".org-scroll-node"),counter=$(".org-counter"),num=$(".org-counter-number"),level=$(".org-counter-level");
+  if(!nodes.length||!counter||!num)return;
+  var reduced=PR||(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  var active=-1,displayValue=0,raf=null;
+
+  function setNumber(n){displayValue=n;num.textContent=orgFormatNumber(n)}
+  function animateCount(n){
+    if(raf){cancelAnimationFrame(raf);raf=null}
+    if(reduced||displayValue===n){setNumber(n);return}
+    var from=displayValue,start=performance.now(),duration=900;
+    function step(now){
+      var p=Math.min(1,(now-start)/duration),eased=1-Math.pow(1-p,3);
+      setNumber(Math.round(from+(n-from)*eased));
+      if(p<1)raf=requestAnimationFrame(step);else raf=null;
+    }
+    raf=requestAnimationFrame(step);
+  }
   function update(){
-    var vh=window.innerHeight||800;
-    nodes.forEach(function(node){
+    var vh=window.innerHeight||800,section=$("#org-section");
+    var secTop=section?section.getBoundingClientRect().top:0;
+    var entered=secTop<vh*.82,next=-1;
+    nodes.forEach(function(node,i){
       var rect=node.getBoundingClientRect();
-      var progress=reduced?(rect.top<vh*.85?1:0):Math.max(0,Math.min(1,(vh*.86-rect.top)/(vh*.58)));
-      node.classList.toggle("org-in-view",rect.top<vh*.78&&rect.bottom>vh*.18);
-      node.style.setProperty('--scroll-progress',String(progress));
+      if(reduced||rect.top<vh*.9)node.classList.add("org-revealed");
+      if(entered&&rect.top<vh*.72)next=i;
     });
+    if(entered&&next<0)next=0;
+    nodes.forEach(function(node,i){node.classList.toggle("org-active",i===next)});
+    if(level)level.textContent=next<0?"":(LANG==="fa"?hierarchyData[next].name:hierarchyData[next].nameEn);
+    if(next!==active){animateCount(next<0?0:(ORG_COUNTS[next]||0));active=next}
   }
   var ticking=false;
   function onScroll(){if(ticking)return;ticking=true;requestAnimationFrame(function(){update();ticking=false})}
   window.addEventListener("scroll",onScroll,{passive:true});
   window.addEventListener("resize",onScroll,{passive:true});
-  activeObservers.push({disconnect:function(){window.removeEventListener("scroll",onScroll);window.removeEventListener("resize",onScroll)}});
+  activeObservers.push({disconnect:function(){window.removeEventListener("scroll",onScroll);window.removeEventListener("resize",onScroll);if(raf)cancelAnimationFrame(raf)}});
   update();
 }
 
