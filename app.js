@@ -27,7 +27,7 @@ var I18N={
   scrollText:{fa:"کاوش",en:"EXPLORE"},
   overviewLabel:{fa:"نمای کلی",en:"OVERVIEW"},
   overviewTitle:{fa:"سلسله‌مراتب درجات نظامی",en:"Military Rank Hierarchy"},
-  overviewDesc:{fa:"ارتش جمهوری اسلامی ایران دارای ۲۲ درجه نظامی در پنج گروه اصلی است: سربازان، درجه‌داران، افسران جزء، افسران ارشد و امیران. هر درجه نشان‌دهنده سطح تخصص، مسئولیت و اقتدار فرماندهی فرد در سلسله‌مراتب نظامی است.",en:"The Islamic Republic of Iran Army has 22 military ranks in five main groups: Enlisted, NCOs, Junior Officers, Senior Officers, and General Officers. Each rank represents a level of expertise, responsibility and command authority."},
+  overviewDesc:{fa:"ارتش جمهوری اسلامی ایران دارای ۲۱ درجه نظامی در پنج گروه اصلی است: سربازان، درجه‌داران، افسران جزء، افسران ارشد و امیران. هر درجه نشان‌دهنده سطح تخصص، مسئولیت و اقتدار فرماندهی فرد در سلسله‌مراتب نظامی است.",en:"The Islamic Republic of Iran Army has 21 military ranks in five main groups: Enlisted, NCOs, Junior Officers, Senior Officers, and General Officers. Each rank represents a level of expertise, responsibility and command authority."},
   mediaLabel:{fa:"رسانه",en:"MEDIA"},
   mediaTitle:{fa:"آشنایی با درجات ارتش",en:"About Army Ranks"},
   mediaDesc:{fa:"ویدئوی آشنایی با ساختار درجات و سلسله‌مراتب فرماندهی ارتش جمهوری اسلامی ایران",en:"Video introduction to the rank structure and command hierarchy of the Islamic Republic of Iran Army"},
@@ -51,8 +51,8 @@ var I18N={
   rankOf:{fa:"از",en:"of"},
   rankIn:{fa:"در سلسله‌مراتب ارتش",en:"in Army hierarchy"},
   detailClose:{fa:"بستن",en:"Close"},
-  detailPrev:{fa:"← درجه بعدی",en:"Previous Rank →"},
-  detailNext:{fa:"درجه قبلی →",en:"← Next Rank"},
+  detailPrev:{fa:"← درجه بعدی",en:"Previous Rank ←"},
+  detailNext:{fa:"درجه قبلی →",en:"Next Rank →"},
   detailPrevAria:{fa:"درجه بعدی",en:"Previous Rank"},
   detailNextAria:{fa:"درجه قبلی",en:"Next Rank"},
   noDesc:{fa:"",en:""},
@@ -328,8 +328,8 @@ function renderScrollSections(){
     cr.forEach(function(r){
       var chip=el("div","rank-chip");
       chip.setAttribute("data-rank-id",r.id);chip.setAttribute("tabindex","0");chip.setAttribute("role","button");
-      chip.setAttribute("aria-label",r.nameFa+" - "+r.nameEn);
-      chip.innerHTML='<div class="chip-insignia"><img src="'+r.insignia+'" alt="'+r.nameFa+'" loading="lazy"></div><p class="chip-name">'+(isFa?r.nameFa:r.nameEn)+'</p><span class="chip-name-en">'+r.nameEn+'</span>';
+      chip.setAttribute("aria-label",isFa?r.nameFa+" - "+r.nameEn:r.nameEn);
+      chip.innerHTML='<div class="chip-insignia"><img src="'+r.insignia+'" alt="'+(isFa?r.nameFa:r.nameEn)+'" loading="lazy"></div><p class="chip-name">'+(isFa?r.nameFa:r.nameEn)+'</p><span class="chip-name-en">'+r.nameEn+'</span>';
       chip.addEventListener("click",function(){openDetail(r)});
       chip.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();openDetail(r)}});
       ranksCol.appendChild(chip);
@@ -391,7 +391,7 @@ function renderTimeline(){
     var m=CAT_META[r.category];
     var nd=el("div","tl-node reveal");
     nd.setAttribute("data-rank-id",r.id);nd.setAttribute("tabindex","0");nd.setAttribute("role","button");
-    nd.innerHTML='<div class="tl-dot" style="background:'+m.color+'"></div><div class="tl-line"></div><div class="tl-card"><div class="tl-insignia"><img src="'+r.insignia+'" alt="'+r.nameFa+'" loading="lazy"></div><div class="tl-info"><span class="tl-cat" style="color:'+m.color+'">'+(LANG==="fa"?m.name:m.nameEn)+'</span><h4 class="tl-name">'+(LANG==="fa"?r.nameFa:r.nameEn)+'</h4><span class="tl-name-en">'+r.nameEn+'</span>'+(r.description?'<p class="tl-desc">'+(LANG==="fa"?r.description:(r.descriptionEn||r.description))+'</p>':'')+'</div><span class="tl-order">'+r.order+'</span></div>';
+    nd.innerHTML='<div class="tl-dot" style="background:'+m.color+'"></div><div class="tl-line"></div><div class="tl-card"><div class="tl-insignia"><img src="'+r.insignia+'" alt="'+(LANG==="fa"?r.nameFa:r.nameEn)+'" loading="lazy"></div><div class="tl-info"><span class="tl-cat" style="color:'+m.color+'">'+(LANG==="fa"?m.name:m.nameEn)+'</span><h4 class="tl-name">'+(LANG==="fa"?r.nameFa:r.nameEn)+'</h4><span class="tl-name-en">'+r.nameEn+'</span>'+(r.description?'<p class="tl-desc">'+(LANG==="fa"?r.description:(r.descriptionEn||r.description))+'</p>':'')+'</div><span class="tl-order">'+r.order+'</span></div>';
     nd.addEventListener("click",function(){openDetail(r)});
     nd.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();openDetail(r)}});
     ctr.appendChild(nd);
@@ -448,7 +448,7 @@ function openDetail(r){
   if(!dp.classList.contains("open"))lastFocusedElement=document.activeElement;
   var m=CAT_META[r.category];
   dp.setAttribute("data-current-id",r.id);
-  $(".detail-insignia",dp).src=r.insignia;$(".detail-insignia",dp).alt=r.nameFa;
+  $(".detail-insignia",dp).src=r.insignia;$(".detail-insignia",dp).alt=LANG==="fa"?r.nameFa:r.nameEn;
   $(".detail-cat-badge",dp).textContent=LANG==="fa"?m.name:m.nameEn;$(".detail-cat-badge",dp).style.background=m.color;
   $(".detail-name",dp).textContent=LANG==="fa"?r.nameFa:r.nameEn;$(".detail-name-en",dp).textContent=r.nameEn;
   $(".detail-desc",dp).textContent=LANG==="fa"?(r.description||""):(r.descriptionEn||r.description||"");

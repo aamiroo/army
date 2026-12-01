@@ -392,12 +392,13 @@ html[dir="ltr"] .hero-text{text-align:left}
 .rank-chip:focus-visible{outline:2px solid var(--brass);outline-offset:-2px}
 /* service number */
 .rank-chip::before{
-  content:counter(service,iran);
+  content:counter(service);
   position:absolute;inset-inline-end:.85rem;top:50%;transform:translateY(-50%);
   font-family:var(--font-heading);font-size:1.05rem;color:var(--brass-dim);
   letter-spacing:.06em;opacity:.85;
 }
 @counter-style iran{system:numeric;symbols:"۰" "۱" "۲" "۳" "۴" "۵" "۶" "۷" "۸" "۹"}
+html[dir="rtl"] .rank-chip::before{content:counter(service,iran)}
 
 .chip-insignia{
   flex:0 0 auto;width:62px;height:62px;
@@ -918,4 +919,16 @@ footer p{max-inline-size:68ch;margin-inline:auto;font-size:.82rem;line-height:1.
   .nav-brand-emblem{width:30px;height:30px}
   .nav-link{padding-inline:.5rem;font-size:.72rem}
   footer p{font-size:.78rem}
+}
+
+/* === Targeted language and small-screen fixes === */
+html[data-lang="en"] .ranks-col::before{content:'RANKS IN THIS CATEGORY'}
+.tl-cat{overflow-wrap:anywhere}
+@media(max-width:600px){
+  .hero-emblem{width:min(38vw,170px);margin-bottom:1rem}
+  .hero-text{padding-top:.8rem}
+  .hero-label{margin-bottom:.6rem}
+  .hero-subtitle{margin:.5rem 0 .8rem}
+  #scrollIndicator{bottom:.75rem;gap:.35rem}
+  .scroll-arrow{height:28px}
 }
